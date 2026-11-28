@@ -25,6 +25,15 @@ def flat(material, triangles):
     return material, points, normals, faces
 
 
+def two_sided(part):
+    """도형의 모든 면에 뒤집은 면을 더합니다. 게임이 입히는 진영의 재질은 한쪽 면만 그리므로, `team` 재질의 도형에 씁니다."""
+    material, points, normals, faces = part
+    base = len(points)
+    back = [tuple(-value for value in normal) for normal in normals]
+    flipped = [(a + base, c + base, b + base) for a, b, c in faces]
+    return material, points + points, normals + back, faces + flipped
+
+
 def quad(a, b, c, d):
     """네 꼭짓점을 차례로 이은 네모를 삼각형 둘로 나눕니다."""
     return [(a, b, c), (a, c, d)]

@@ -29,6 +29,7 @@ mod view;
 mod words;
 
 pub use assets::{Icon, IconKind, ModelKind, model_path, shot_models};
+pub use hangul::jamo_of;
 pub use hud::{HudView, SkillSlot, TopBar, hud_view, top_bar};
 pub use interp::{
     BlastView, CreepView, FloatKind, FloatView, Frame, MyShip, ShipView, ShotView, SkillView,

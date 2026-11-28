@@ -3,8 +3,8 @@
 
 사용법: python3 scripts/assets/build_models.py <Pirate Kit을 푼 폴더>
 
-모형 하나는 원본 모형 여러 개를 놓아서 만듭니다. 만든 모형은 뱃머리가 +X이고, 바닥이 Y = 0이고,
-가운데가 원점이며, 정해진 크기입니다. 돛과 깃발은 `team` 재질이어서 게임이 진영의 색을 입힙니다.
+섬과, 자기 모형이 없는 무기가 쓰는 공격 방식의 포탄을 만듭니다. 모형 하나는 원본 모형 여러 개를 놓아서 만듭니다.
+만든 모형은 가운데가 원점이며, 정해진 크기입니다. `team` 재질은 게임이 진영의 색을 입힙니다.
 질감은 파일 안에 넣습니다.
 """
 
@@ -26,38 +26,6 @@ def part(source, at=(0.0, 0.0, 0.0), scale=1.0, turn=0.0, team=False, sized=True
     return {"source": source, "at": at, "scale": scale, "turn": turn, "team": team, "sized": sized}
 
 
-def ship(source):
-    # 원본 배는 뱃머리가 +Z입니다.
-    return [part(source, turn=90.0)]
-
-
-def flag(source, at, turn=0.0):
-    return part(source, at=at, turn=turn, team=True, sized=False)
-
-
-TOWER = [part("tower-complete-small"), flag("flag-high", (0.0, 6.6, 0.0))]
-HARBOR = [
-    part("structure-platform-dock", scale=1.6),
-    part("structure", at=(-0.7, 2.05, 0.0), scale=0.9),
-    flag("flag", (1.3, 2.05, 1.2)),
-]
-BASE = [
-    part("tower-complete-large", scale=1.2),
-    part("tower-complete-small", at=(-3.4, 0.0, -3.4)),
-    part("tower-complete-small", at=(-3.4, 0.0, 3.4)),
-    part("tower-complete-small", at=(3.4, 0.0, -3.4)),
-    part("tower-complete-small", at=(3.4, 0.0, 3.4)),
-    part("castle-wall", at=(-3.4, 0.0, 0.0), scale=0.9),
-    part("castle-wall", at=(3.4, 0.0, 0.0), scale=0.9),
-    part("castle-wall", at=(0.0, 0.0, -3.4), scale=0.9, turn=90.0),
-    part("castle-wall", at=(0.0, 0.0, 3.4), scale=0.9, turn=90.0),
-    flag("flag-high", (0.0, 12.0, 0.0)),
-]
-PORT = [
-    part("structure-platform-dock", scale=1.6),
-    part("structure-roof", at=(0.0, 2.05, 0.0), scale=0.85),
-    flag("flag-pennant", (1.5, 2.05, 1.5)),
-]
 ISLAND = [
     part("patch-sand-foliage"),
     part("patch-sand", turn=90.0),
@@ -69,13 +37,6 @@ BALL = [part("cannon-ball", team=True)]
 
 # 폴더, 파일 이름, 놓을 것, X 방향의 크기, 바닥을 수면에 놓는지입니다.
 MODELS = [
-    ("creeps", "cutter", ship("ship-pirate-small"), 0.7, True),
-    ("creeps", "brig", ship("ship-pirate-medium"), 0.7, True),
-    ("creeps", "sea_raider", ship("ship-ghost"), 0.7, True),
-    ("structures", "tower", TOWER, 1.0, True),
-    ("structures", "harbor", HARBOR, 2.0, True),
-    ("structures", "base", BASE, 2.4, True),
-    ("structures", "port", PORT, 1.6, True),
     ("shots", "shell", BALL, 0.3, False),
     ("shots", "scatter", BALL, 0.3, False),
     ("shots", "flame", BALL, 0.3, False),

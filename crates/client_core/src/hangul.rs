@@ -37,7 +37,8 @@ const FINAL_PAIRS: [(char, char, char); 11] = [
     ('ㄹ', 'ㅎ', 'ㅀ'),
     ('ㅂ', 'ㅅ', 'ㅄ'),
 ];
-/// 두벌식 자판의 키와 자모입니다. 한글 입력 상태에서 누른 키를 영문자로 되돌릴 때 씁니다.
+/// 두벌식 자판의 키와 자모입니다. 앞의 26개는 그냥 누른 키이고, 뒤의 7개는 Shift와 함께 누른 키입니다.
+/// 한글 입력 상태에서 누른 키를 영문자로 되돌릴 때와, 키의 자리만 알 때 자모를 찾을 때 씁니다.
 const KEYS: [(char, char); 33] = [
     ('q', 'ㅂ'),
     ('w', 'ㅈ'),
@@ -91,6 +92,18 @@ fn is_vowel(c: char) -> bool {
 pub fn key_of(jamo: char) -> Option<char> {
     let found = KEYS.iter().find(|(_, of_key)| *of_key == jamo);
     found.map(|(key, _)| *key)
+}
+
+/// 두벌식 자판에서 이 영문자의 키를 누르면 나오는 자모입니다. `shifted`는 Shift와 함께 눌렀는지입니다.
+/// Shift와 함께 눌러도 달라지지 않는 키는 그냥 누른 자모를 줍니다.
+pub fn jamo_of(key: char, shifted: bool) -> Option<char> {
+    let (plain, with_shift) = KEYS.split_at(26);
+    let find = |keys: &[(char, char)]| {
+        keys.iter()
+            .find(|(of_jamo, _)| *of_jamo == key)
+            .map(|(_, jamo)| *jamo)
+    };
+    find(with_shift).filter(|_| shifted).or_else(|| find(plain))
 }
 
 /// 음절을 첫소리, 모음, 받침으로 나눕니다. 음절이 아니면 `None`입니다.
@@ -198,6 +211,14 @@ mod tests {
         assert_eq!(typed("ㅋㅋㅋ"), "ㅋㅋㅋ");
         assert_eq!(typed("ㅗㅏ"), "ㅘ");
         assert_eq!(typed_after('K', 'ㅏ'), ('K', Some('ㅏ')));
+    }
+
+    #[test]
+    fn a_key_gives_its_jamo_and_shift_gives_the_doubled_one() {
+        assert_eq!(jamo_of('r', false), Some('ㄱ'));
+        assert_eq!(jamo_of('r', true), Some('ㄲ'));
+        assert_eq!(jamo_of('k', true), Some('ㅏ'), "shift changes nothing here");
+        assert_eq!(jamo_of('1', false), None);
     }
 
     #[test]

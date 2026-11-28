@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""선체마다 다른 배의 모형을 `crates/client/assets/models/hulls`에 만듭니다.
+"""선체마다 다른 배의 모형을 `crates/client/assets/models/hulls`에, NPC 배의 모형을 `crates/client/assets/models/creeps`에 만듭니다.
 
 사용법: python3 scripts/assets/build_ships.py
 
-모형은 모두 이 스크립트가 만듭니다. 뱃머리가 +X이고, 선체의 길이는 모든 배가 같으며(게임이 선체에 맞춰 크기를 바꿉니다),
+모형은 모두 이 스크립트가 만듭니다. 뱃머리가 +X이고, 선체의 길이는 같은 폴더의 모든 배가 같으며(게임이 배에 맞춰 크기를 바꿉니다),
 가운데가 원점이고, 물에 잠기는 부분은 Y = 0의 아래에 있습니다.
 돛과 깃발은 `team` 재질이어서 게임이 진영의 색을 입힙니다. 나머지 재질은 정해진 색입니다.
 파일의 이름은 선체의 이름을 소문자로 바꾸고 글자와 숫자가 아닌 것을 `_`로 바꾼 것입니다.
@@ -12,11 +12,12 @@
 import math
 from pathlib import Path
 
-from mesh import box, flat, pack, quad, rod
+from mesh import box, flat, pack, quad, rod, two_sided
 
-OUT = Path(__file__).resolve().parents[2] / "crates/client/assets/models/hulls"
-# 게임이 기대하는 모형 파일의 선체의 길이입니다.
+OUT = Path(__file__).resolve().parents[2] / "crates/client/assets/models"
+# 게임이 기대하는 모형 파일의 선체의 길이입니다. 플레이어의 배와 NPC 배의 것입니다.
 LENGTH = 1.3
+CREEP_LENGTH = 0.7
 # 선체를 나누는 자리입니다. 0이 배꼬리이고 1이 뱃머리입니다.
 STATIONS = [0.0, 0.08, 0.18, 0.3, 0.45, 0.6, 0.72, 0.82, 0.9, 0.96, 1.0]
 # 갑판에서 뱃전의 위까지의 높이입니다.
@@ -105,7 +106,7 @@ class Hull:
 
     def cloth(self, triangles):
         """돛과 깃발입니다. 게임이 입히는 진영의 재질은 한쪽 면만 그리므로, 양쪽 면을 따로 둡니다."""
-        self.add("team", triangles + [(a, c, b) for a, b, c in triangles])
+        self.parts.append(two_sided(flat("team", triangles)))
 
     def post(self, t, height, thick=0.013):
         """갑판에 선 돛대입니다. 꼭대기의 자리를 돌려줍니다."""
@@ -402,6 +403,35 @@ def ship_of_the_line():
     return hull
 
 
+def gunboat():
+    """라인을 따라가는 작은 NPC 배입니다. 돛대가 하나이고 뱃머리에 포가 하나 있습니다."""
+    hull = Hull(0.15, 0.12, [(0.0, 0.6, "walnut"), (0.6, 1.0, "oak")], stern=0.7)
+    hull.square(0.46, 0.5, tiers=1, width=0.2)
+    hull.parts.append(rod("iron", (hull.x(0.74), hull.deck(0.74) + 0.03, 0.0), (hull.x(0.92), hull.deck(0.92) + 0.05, 0.0), 0.025, 0.02))
+    return hull
+
+
+def war_brig():
+    """라인을 따라가는 큰 NPC 배입니다. 돛대가 둘이고 옆면에 포문이 있습니다."""
+    hull = Hull(0.16, 0.14, [(0.0, 0.5, "walnut"), (0.5, 0.8, "cream"), (0.8, 1.0, "walnut")], stern=0.75)
+    hull.bowsprit(0.12)
+    hull.square(0.32, 0.52, tiers=1, width=0.2)
+    hull.square(0.66, 0.56, width=0.19, flag=False)
+    hull.ports(3, 0.3, 0.7, 0.65)
+    return hull
+
+
+def raider():
+    """물길을 지키는 중립 해적선입니다. 검은 선체에 세모돛을 답니다."""
+    hull = Hull(0.14, 0.12, [(0.0, 0.7, "black"), (0.7, 1.0, "keel")], stern=0.5, bow=0.5, rise=(0.8, 0.6))
+    hull.bowsprit(0.22, lift=0.3)
+    hull.cabin(0.0, 0.16, 0.035, "black")
+    hull.lateen(0.3, 0.56, 0.36)
+    hull.lateen(0.66, 0.5, 0.32)
+    hull.lamp()
+    return hull
+
+
 # 선체의 이름과 모형을 만드는 함수입니다.
 SHIPS = {
     "Sloop": sloop,
@@ -425,19 +455,28 @@ def file_name(hull):
     return "".join(letter if letter.isalnum() else "_" for letter in hull.lower())
 
 
-def place(hull):
-    """선체의 길이를 `LENGTH`로 맞추고, 물에 잠기는 굽이를 Y = 0에 놓습니다."""
+# NPC 배의 이름과 모형을 만드는 함수입니다.
+CREEPS = {
+    "Cutter": gunboat,
+    "Brig": war_brig,
+    "Sea Raider": raider,
+}
+
+
+def place(hull, length=LENGTH):
+    """선체의 길이를 `length`로 맞추고, 물에 잠기는 굽이를 Y = 0에 놓습니다."""
     sunk = hull.height * 0.28
-    return lambda point: (point[0] * LENGTH, (point[1] - sunk) * LENGTH, point[2] * LENGTH)
+    return lambda point: (point[0] * length, (point[1] - sunk) * length, point[2] * length)
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name, make in SHIPS.items():
-        hull = make()
-        target = OUT / f"{file_name(name)}.glb"
-        target.write_bytes(pack(hull.parts, MATERIALS, "warship build_ships.py", place(hull)))
-        print(target.relative_to(OUT.parents[1]))
+    for folder, ships, length in (("hulls", SHIPS, LENGTH), ("creeps", CREEPS, CREEP_LENGTH)):
+        for name, make in ships.items():
+            hull = make()
+            target = OUT / folder / f"{file_name(name)}.glb"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(pack(hull.parts, MATERIALS, "warship build_ships.py", place(hull, length)))
+            print(target.relative_to(OUT.parent))
 
 
 if __name__ == "__main__":
