@@ -109,6 +109,11 @@ fn main() {
                     .before(bevy::ui::UiSystems::Stack),
             ),
         )
+        // 모형은 `Update` 뒤에 생기므로, 색은 그 뒤에 입혀서 모형이 자기 색으로 그려지는 프레임이 없게 합니다.
+        .add_systems(
+            PostUpdate,
+            draw::tint_models.run_if(resource_equals(Screen::Room)),
+        )
         .add_systems(
             Update,
             (
@@ -124,7 +129,6 @@ fn main() {
                     draw::build_scenery,
                     draw::sync_pieces,
                     draw::dress_pieces,
-                    draw::tint_models,
                     camera::steer_camera,
                     draw::draw_overlays,
                 )

@@ -15,6 +15,8 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[2] / "crates/client/assets/models/shots"
 SIDES = 12
+# 도형의 치수에 곱하는 배율입니다. 가장 긴 포탄도 작은 배보다 짧게 보이게 합니다.
+SCALE = 0.7
 
 # 재질의 이름과 색, 스스로 내는 빛입니다. `team`의 색은 게임이 바꿉니다.
 MATERIALS = {
@@ -138,7 +140,7 @@ SHOTS = {
     # 띠를 두른 큰 포탄입니다.
     "Culverin": [ball("team", 0.17), band(0.0, 0.172, 0.05)],
     # 날개가 달린 가장 긴 포탄입니다.
-    "Long Twelve": shell(0.62, 0.095) + [fins("brass", -0.31, -0.12, 0.2)],
+    "Long Twelve": shell(0.62, 0.095) + [fins("brass", -0.31, -0.12, 0.15)],
     # 한 줄로 날아가는 포탄 세 발입니다.
     "Grand Battery": [ball("team", 0.14, at=(x, 0.0, 0.0)) for x in (0.26, 0.0, -0.26)] + [tube("iron", -0.26, 0.03, 0.26, 0.03)],
     # 산탄의 알 하나입니다. 게임이 세 개를 함께 그립니다.
@@ -149,7 +151,7 @@ SHOTS = {
     "Rocket Rack": [
         tube("team", -0.2, 0.06, 0.16, 0.06),
         tube("iron", 0.16, 0.06, 0.32, 0.0),
-        fins("wood", -0.24, -0.06, 0.16),
+        fins("wood", -0.24, -0.06, 0.12),
     ]
     + flame(-0.22, 0.05, 0.22),
     # 심지가 달린 둥근 폭탄입니다.
@@ -198,7 +200,7 @@ def build(parts):
             if material != name:
                 continue
             base = len(points)
-            points += part_points
+            points += [tuple(value * SCALE for value in point) for point in part_points]
             normals += part_normals
             faces += [tuple(corner + base for corner in face) for face in part_faces]
         low = [min(point[axis] for point in points) for axis in range(3)]
