@@ -291,6 +291,13 @@ impl Ship {
     }
 
     /// `tick`에 적의 감속 스킬의 효과를 받고 있는지입니다.
+    /// 이 배의 속도를 `until`까지 백분율만큼 줄입니다. 지금 걸려 있는 더 강한 감속은 그대로 둡니다.
+    pub(crate) fn slow(&mut self, percent: u32, until: u64, tick: u64) {
+        if Boost::percent_at(self.snare, tick) <= percent {
+            self.snare = Some(Boost { until, percent });
+        }
+    }
+
     pub fn slowed(&self, tick: u64) -> bool {
         Boost::percent_at(self.snare, tick) > 0
     }

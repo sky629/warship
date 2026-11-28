@@ -3,7 +3,8 @@
 //! 쏠 수 있는 무기는 사거리 안에 있고 진영에 보이는 적 가운데 가장 가까운 적을 쏩니다. 플레이어는 표적을 고르지 않습니다.
 //! 포탄은 개체로 만들지 않습니다. 쏜 순간에 포탄이 닿을 Tick을 정해서 `Impact`로 적어 두고, 그 Tick에 피해를 줍니다.
 //! 쏜 포탄은 표적을 따라가므로 표적이 사거리 밖으로 나가도 맞고, 표적이 그 전에 사라지면 피해가 없습니다.
-//! 무기의 공격 방식(`Shot`)에 따라, 닿을 때 둘레의 적을 함께 맞히거나, 쏠 때 표적이 있던 자리에 떨어지거나, 맞은 뒤에도 피해를 더 줍니다.
+//! 무기의 공격 방식(`Shot`)에 따라, 닿을 때 둘레의 적을 함께 맞히거나, 쏠 때 표적이 있던 자리에 떨어지거나, 맞은 뒤에도 피해를 더 주거나,
+//! 맞은 배를 느리게 하거나, 건물에 피해를 더 줍니다.
 
 use crate::ids::{CreepId, ShipId, StructureId, Team};
 use crate::math::Vec2;
@@ -33,6 +34,10 @@ pub(crate) struct Impact {
     pub blast: Option<Blast>,
     /// 맞은 배에 불이 붙어 있는 Tick 수입니다. 불을 붙이지 않는 포탄은 0입니다.
     pub burn_ticks: u64,
+    /// 맞은 배의 속도를 줄이는 백분율과 Tick 수입니다.
+    pub snare: Option<(u32, u32)>,
+    /// 건물에 주는 피해의 백분율입니다. 보통의 포탄은 100입니다.
+    pub structure_percent: u32,
 }
 
 /// 포탄이 닿을 때 피해를 받는 범위입니다.
@@ -169,7 +174,7 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                 hits: spec.hits,
             };
             let blast = match spec.shot {
-                Shot::Shell | Shot::Fire { .. } => None,
+                Shot::Shell | Shot::Fire { .. } | Shot::Snare { .. } | Shot::Breach { .. } => None,
                 Shot::Scatter { radius } => Some(blast(None, radius)),
                 Shot::Bomb { radius } => Some(blast(Some(at), radius)),
             };
@@ -182,6 +187,14 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                 burn_ticks: match spec.shot {
                     Shot::Fire { secs, .. } => u64::from(secs) * u64::from(tuning.tick_hz),
                     _ => 0,
+                },
+                snare: match spec.shot {
+                    Shot::Snare { percent, ticks } => Some((percent, ticks)),
+                    _ => None,
+                },
+                structure_percent: match spec.shot {
+                    Shot::Breach { structure_percent } => structure_percent,
+                    _ => 100,
                 },
             });
             // 불은 포탄이 닿은 뒤 1초마다 표적에 피해를 줍니다.
@@ -197,6 +210,8 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                     by,
                     blast: None,
                     burn_ticks: 0,
+                    snare: None,
+                    structure_percent: 100,
                 });
                 world.impacts.extend(burns);
             }
@@ -251,7 +266,8 @@ pub(crate) fn land_impacts(
                 Target::Ship(id) => world.ships.get(&id).map_or(impact.damage, |ship| {
                     ship.braced(tuning, impact.damage, tick)
                 }),
-                _ => impact.damage,
+                Target::Structure(_) => impact.damage * impact.structure_percent / 100,
+                Target::Creep(_) => impact.damage,
             };
             if let Target::Ship(id) = victim
                 && impact.burn_ticks > 0
@@ -273,6 +289,11 @@ pub(crate) fn land_impacts(
                     seen: Team::ALL.map(|team| sight.sees(team, victim)),
                 };
                 world.note(tick, pos, damage, kind);
+            }
+            if let (Target::Ship(id), Some((percent, ticks)), Some(_)) = (victim, impact.snare, hit)
+                && let Some(ship) = world.ships.get_mut(&id)
+            {
+                ship.slow(percent, tick + u64::from(ticks), tick);
             }
             if world.damage(victim, damage, respawn_at) {
                 kills.push(Kill {

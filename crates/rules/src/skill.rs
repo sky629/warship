@@ -80,6 +80,8 @@ pub(crate) fn cast(
             by: Some(id),
             blast: None,
             burn_ticks: 0,
+            snare: None,
+            structure_percent: 100,
         }));
     }
     // 범위 안의 다른 배에 주는 효과입니다. 아군 수리는 자기 배도 받습니다.
@@ -104,10 +106,7 @@ pub(crate) fn cast(
             for enemy in
                 enemies.filter(|other| other.team.is_hostile_to(team) && near(other, radius))
             {
-                enemy.snare = Some(Boost {
-                    until: tick + u64::from(ticks),
-                    percent: percent_per_rank * rank,
-                });
+                enemy.slow(percent_per_rank * rank, tick + u64::from(ticks), tick);
             }
         }
         _ => {}

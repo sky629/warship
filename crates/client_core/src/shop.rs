@@ -65,6 +65,12 @@ pub fn shop_tabs(welcome: &Welcome) -> Vec<ShopTab> {
                     damage_per_sec,
                     secs,
                 } => format!(", {secs}초 동안 1초에 {damage_per_sec}의 화상"),
+                WireShot::Snare { percent, ticks } => {
+                    format!(", 맞은 배의 속도 {}초 동안 -{percent}%", reload(ticks))
+                }
+                WireShot::Breach { structure_percent } => {
+                    format!(", 건물에는 피해의 {structure_percent}%")
+                }
             };
             format!(
                 "피해 {}, 사거리 {}, 재장전 {}초{shot}",

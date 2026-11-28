@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """아이콘을 `crates/client/assets/icons`에 만듭니다. ffmpeg가 필요합니다.
 
-사용법: python3 scripts/assets/build_icons.py <Board Game Icons를 푼 폴더> <Game Icons를 푼 폴더>
+사용법: python3 scripts/assets/build_icons.py [<Board Game Icons를 푼 폴더> <Game Icons를 푼 폴더>]
+
+폴더를 주지 않으면 이 스크립트가 그리는 그림 문자만 쓰는 아이콘을 만듭니다.
 
 아이콘은 종류의 색의 둥근 네모 위에 밝은 그림 문자를 놓은 것입니다. 대포, 배, 포탄 같은 그림 문자는 이 스크립트가 그리고,
 나머지는 Kenney의 Board Game Icons와 Game Icons(CC0)의 그림 문자를 가져옵니다.
@@ -89,6 +91,25 @@ def chain_shot():
     return union(circle(0.26, 0.68, 0.13), circle(0.74, 0.34, 0.13), *links)
 
 
+def flame(cx=0.5, cy=0.56, size=1.0):
+    """불꽃입니다."""
+    r = 0.2 * size
+    tip = polygon([(cx - r * 0.86, cy - r * 0.5), (cx + r * 0.86, cy - r * 0.5), (cx + r * 0.2, cy - r * 2.3)])
+    return minus(union(circle(cx, cy, r), tip), circle(cx, cy + r * 0.25, r * 0.42))
+
+
+def bar(cx, cy, size=1.0):
+    """막대로 이은 포탄 두 개입니다."""
+    reach = 0.1 * size
+    return union(circle(cx - reach, cy + reach, 0.055 * size), circle(cx + reach, cy - reach, 0.055 * size), capsule(cx - reach, cy + reach, cx + reach, cy - reach, 0.02 * size))
+
+
+def stone(cx, cy, r):
+    """모난 돌 포탄입니다."""
+    turns = [(0.0, 1.0), (0.9, 0.85), (1.9, 1.05), (2.9, 0.8), (3.8, 1.0), (4.8, 0.9), (5.6, 0.8)]
+    return polygon([(cx + math.cos(turn) * r * reach, cy + math.sin(turn) * r * reach) for turn, reach in turns])
+
+
 def moon():
     return minus(circle(0.48, 0.5, 0.3), circle(0.6, 0.42, 0.26))
 
@@ -147,6 +168,23 @@ ICONS = [
     ("weapons", "greek_fire", [board("fire", 0.8)]),
     ("weapons", "long_twelve", [drawn(gun(0.86, 0.14)), drawn(pips(3))]),
     ("weapons", "grand_battery", [drawn(gun(0.66, 0.13, 3))]),
+    ("weapons", "falconet", [drawn(gun(0.5, 0.11))]),
+    ("weapons", "bar_shot", [drawn(moved(gun(0.6, 0.15), -0.05, 0.03)), drawn(bar(0.8, 0.22))]),
+    ("weapons", "perrier", [drawn(moved(gun(0.52, 0.22), -0.06, 0.03)), drawn(stone(0.8, 0.22, 0.09))]),
+    ("weapons", "saker", [drawn(gun(0.7, 0.16)), drawn(pips(1))]),
+    ("weapons", "volley_gun", [drawn(swivel(3)), drawn(pips(2))]),
+    ("weapons", "demi_cannon", [drawn(gun(0.74, 0.14, 2)), drawn(pips(3))]),
+    ("weapons", "long_eighteen", [drawn(gun(0.9, 0.15)), drawn(pips(4))]),
+    ("weapons", "smasher", [drawn(moved(gun(0.5, 0.17, 3), -0.06, 0.0)), drawn(pellets(0.83, 0.18, 0.05))]),
+    ("weapons", "rocket_battery", [drawn(union(*[rocket(0.22 + 0.14 * index, 0.5 + 0.01 * index, 0.42) for index in range(5)]))]),
+    ("weapons", "great_bombard", [drawn(mortar(1.45)), drawn(bomb(0.8, 0.26, 0.13)), drawn(pips(3))]),
+    ("weapons", "inferno", [drawn(flame(0.5, 0.6, 1.25)), drawn(pips(3))]),
+    ("weapons", "sail_ripper", [drawn(moved(gun(0.6, 0.14, 2), -0.05, 0.03)), drawn(bar(0.8, 0.2))]),
+    ("weapons", "mast_breaker", [drawn(moved(gun(0.6, 0.12, 3), -0.05, 0.03)), drawn(bar(0.8, 0.18, 1.2))]),
+    ("weapons", "battering_gun", [drawn(moved(gun(0.52, 0.2, 2), -0.06, 0.03)), drawn(stone(0.8, 0.2, 0.1))]),
+    ("weapons", "wall_breaker", [drawn(moved(gun(0.52, 0.16, 3), -0.06, 0.03)), drawn(stone(0.8, 0.19, 0.12))]),
+    ("weapons", "hot_shot", [drawn(moved(gun(0.62, 0.17), -0.04, 0.04)), drawn(flame(0.8, 0.26, 0.5))]),
+    ("weapons", "chase_gun", [drawn(moved(gun(0.82, 0.12), -0.02, 0.05)), drawn(bar(0.8, 0.2))]),
     ("gear", "oak_planking", [board("resource_planks")]),
     ("gear", "extra_sails", [board("flag_triangle")]),
     ("gear", "shipwrights", [game("wrench")]),
@@ -195,13 +233,17 @@ def tile(folder):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (1, 3):
         sys.exit(__doc__)
+    # 팩의 폴더를 주지 않으면 스크립트가 그리는 그림 문자만 쓰는 아이콘을 만듭니다.
+    packs = len(sys.argv) == 3
     sources = {
         "board": Path(sys.argv[1]) / "PNG/Double (128px)",
         "game": Path(sys.argv[2]) / "PNG/White/2x",
-    }
+    } if packs else {}
     for folder, name, glyphs in ICONS:
+        if not packs and any(glyph[0] != "drawn" for glyph in glyphs):
+            continue
         canvas = tile(folder)
         for glyph in glyphs:
             if glyph[0] == "drawn":

@@ -31,6 +31,10 @@ pub(crate) const SCATTER_GUN: WeaponId = WeaponId(3);
 pub(crate) const BOMB: WeaponId = WeaponId(4);
 /// 맞힌 뒤 2초 동안 1초마다 피해 5를 더 주는 포입니다. 쿨다운이 200Tick입니다.
 pub(crate) const FIRE_GUN: WeaponId = WeaponId(5);
+/// 맞은 배의 속도를 40Tick 동안 50% 줄이는 포입니다. 쿨다운이 200Tick입니다.
+pub(crate) const SNARE_GUN: WeaponId = WeaponId(6);
+/// 건물에 피해의 300%를 주는 포입니다.
+pub(crate) const BREACH_GUN: WeaponId = WeaponId(7);
 pub(crate) const TWIN_GUNS: RecipeId = RecipeId(0);
 pub(crate) const PLANKING: GearId = GearId(0);
 pub(crate) const SAILS: GearId = GearId(1);
@@ -330,6 +334,20 @@ fn open_sea_tuning() -> Tuning {
                 },
                 cooldown_ticks: 200,
                 ..gun("fire gun", 5.0, Hits::ShipsAndStructures)
+            },
+            WeaponSpec {
+                shot: Shot::Snare {
+                    percent: 50,
+                    ticks: 40,
+                },
+                cooldown_ticks: 200,
+                ..gun("snare gun", 5.0, Hits::ShipsAndStructures)
+            },
+            WeaponSpec {
+                shot: Shot::Breach {
+                    structure_percent: 300,
+                },
+                ..gun("breach gun", 5.0, Hits::ShipsAndStructures)
             },
         ],
         skills: vec![

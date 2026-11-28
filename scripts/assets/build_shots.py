@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""무기마다 다른 포탄의 모형을 `crates/client/assets/models/shots`에 만듭니다.
+"""무기마다 다른 포탄의 모형과, 자기 모형이 없는 무기가 쓰는 감속과 건물 파괴의 포탄의 모형을 `crates/client/assets/models/shots`에 만듭니다.
 
 사용법: python3 scripts/assets/build_shots.py
 
@@ -26,6 +26,7 @@ MATERIALS = {
     "wood": ((0.4, 0.26, 0.13), None),
     "clay": ((0.6, 0.33, 0.2), None),
     "ember": ((1.0, 0.55, 0.1), (1.0, 0.4, 0.05)),
+    "stone": ((0.55, 0.53, 0.5), None),
 }
 
 
@@ -121,6 +122,21 @@ def round_bomb(r, bands):
     return parts
 
 
+def bar_shot(r, reach):
+    """막대로 이은 반쪽 포탄 두 개입니다. 돌면서 날아가서 돛을 찢습니다."""
+    return [ball("team", r, at=(0.0, 0.0, reach)), ball("team", r, at=(0.0, 0.0, -reach)), tube("iron", -0.02, r * 0.35, 0.02, r * 0.35)] + [
+        ball("iron", r * 0.35, at=(0.0, 0.0, z)) for z in (reach * 0.5, 0.0, -reach * 0.5)
+    ]
+
+
+def rock(r, band=True):
+    """돌 포탄입니다. 진영의 색의 띠를 두릅니다."""
+    parts = [ball("stone", r, stretch=1.15), ball("stone", r * 0.6, at=(-r * 0.5, r * 0.45, r * 0.2))]
+    if band:
+        parts.append(tube("team", -0.025, r * 1.03, 0.025, r * 1.03))
+    return parts
+
+
 # 무기의 이름과 모형을 이루는 도형들입니다.
 SHOTS = {
     # 기본 포의 둥근 포탄입니다.
@@ -167,6 +183,41 @@ SHOTS = {
     ],
     # 길게 끌리는 불덩이입니다.
     "Greek Fire": [ball("team", 0.14, at=(0.1, 0.0, 0.0), stretch=1.3), tube("team", -0.42, 0.0, 0.1, 0.13)] + flame(-0.2, 0.06, 0.28),
+    # 값싼 포의 작은 포탄입니다.
+    "Falconet": [ball("team", 0.1)],
+    "Bar Shot": bar_shot(0.08, 0.13),
+    "Sail Ripper": bar_shot(0.1, 0.17),
+    "Mast Breaker": bar_shot(0.12, 0.2) + [tube("brass", -0.03, 0.06, 0.03, 0.06)],
+    # 긴 포탄에 막대탄의 고리를 단 추격포의 포탄입니다.
+    "Chase Gun": shell(0.44, 0.075) + [tube("iron", -0.02, 0.14, 0.02, 0.14)],
+    "Perrier": rock(0.13),
+    "Battering Gun": rock(0.16),
+    "Wall Breaker": rock(0.2) + [tube("iron", 0.1, 0.19, 0.3, 0.0)],
+    # 쇠 띠를 두른 중간 크기의 포탄입니다.
+    "Saker": [ball("team", 0.15), tube("iron", -0.02, 0.153, 0.02, 0.153)],
+    # 한꺼번에 날아가는 작은 알 여러 개입니다.
+    "Volley Gun": [ball("team", 0.06, at=(x, y, z)) for x, y, z in ((0.14, 0.0, 0.0), (0.0, 0.06, 0.08), (0.0, -0.06, -0.08), (-0.14, 0.0, 0.05), (-0.14, 0.0, -0.05))],
+    # 띠를 두 줄 두른 큰 포탄 두 발입니다.
+    "Demi-Cannon": [ball("team", 0.15, at=(0.0, 0.0, z)) for z in (0.17, -0.17)] + [tube("brass", -0.025, 0.152, 0.025, 0.152, at=(0.0, z)) for z in (0.17, -0.17)],
+    # 날개가 두 겹인 가장 긴 포탄입니다.
+    "Long Eighteen": shell(0.72, 0.1) + [fins("brass", -0.36, -0.16, 0.16), fins("iron", -0.1, 0.06, 0.13)],
+    # 큰 알의 묶음입니다.
+    "Smasher": [ball("team", 0.12, at=at) for at in ((0.1, 0.0, 0.0), (-0.08, 0.1, 0.06), (-0.08, -0.1, 0.06), (-0.08, 0.0, -0.12))] + [ball("iron", 0.07, at=(-0.2, 0.0, 0.0))],
+    # 로켓 두 발입니다.
+    "Rocket Battery": [part for z in (0.1, -0.1) for part in (tube("team", -0.2, 0.05, 0.16, 0.05, at=(0.0, z)), tube("iron", 0.16, 0.05, 0.3, 0.0, at=(0.0, z)), tube("ember", -0.4, 0.0, -0.2, 0.045, at=(0.0, z)))],
+    # 띠를 세 줄 두른 가장 큰 폭탄입니다.
+    "Great Bombard": round_bomb(0.24, [-0.13, 0.0, 0.13]),
+    # 불꽃을 길게 끄는 큰 불덩이입니다.
+    "Inferno": [ball("team", 0.18, at=(0.12, 0.0, 0.0), stretch=1.3), tube("team", -0.5, 0.0, 0.12, 0.17)] + flame(-0.2, 0.09, 0.36) + [ball("ember", 0.07, at=(0.2, 0.0, 0.0))],
+    # 빨갛게 달군 포탄입니다.
+    "Hot Shot": [ball("ember", 0.13), tube("team", -0.34, 0.0, 0.0, 0.11)],
+}
+
+
+# 공격 방식의 이름과, 자기 모형이 없는 무기가 쓰는 그 방식의 포탄입니다.
+KINDS = {
+    "snare": bar_shot(0.08, 0.13),
+    "breach": rock(0.13),
 }
 
 
@@ -180,7 +231,7 @@ def build(parts):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for weapon, parts in SHOTS.items():
+    for weapon, parts in [*SHOTS.items(), *KINDS.items()]:
         target = OUT / f"{file_name(weapon)}.glb"
         target.write_bytes(build(parts))
         print(target.relative_to(OUT.parents[1]))

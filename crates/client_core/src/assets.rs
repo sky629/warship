@@ -95,6 +95,8 @@ pub(crate) fn shot_name(kind: WireShot) -> &'static str {
         WireShot::Scatter { .. } => "scatter",
         WireShot::Bomb { .. } => "bomb",
         WireShot::Fire { .. } => "flame",
+        WireShot::Snare { .. } => "snare",
+        WireShot::Breach { .. } => "breach",
     }
 }
 

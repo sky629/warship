@@ -197,6 +197,10 @@ pub enum WireShot {
     Bomb { radius: f32 },
     /// 맞힌 뒤 `secs`초 동안 1초마다 `damage_per_sec`의 피해를 더 주는 불입니다.
     Fire { damage_per_sec: u32, secs: u32 },
+    /// 맞은 배의 속도를 `ticks` 동안 백분율만큼 줄이는 막대탄입니다.
+    Snare { percent: u32, ticks: u32 },
+    /// 건물에 피해의 `structure_percent` 백분율을 주는 돌 포탄입니다.
+    Breach { structure_percent: u32 },
 }
 
 impl From<Shot> for WireShot {
@@ -212,6 +216,8 @@ impl From<Shot> for WireShot {
                 damage_per_sec,
                 secs,
             },
+            Shot::Snare { percent, ticks } => WireShot::Snare { percent, ticks },
+            Shot::Breach { structure_percent } => WireShot::Breach { structure_percent },
         }
     }
 }

@@ -53,6 +53,14 @@ SYNTH = [
     # 불이 스치는 소리입니다.
     ("fire_flame", [noise("pink", 0.6)],
      "[0]highpass=f=500,lowpass=f=3500,volume='sin(PI*t/0.6)*sin(PI*t/0.6)':eval=frame[out]"),
+    # 막대탄이 돌면서 날아가는 소리입니다. 낮은 포성에 떨리는 바람 소리가 붙습니다.
+    ("fire_snare", [noise("brown", 0.5), noise("pink", 0.5), wave("sin(2*PI*(130-110*t)*t)*exp(-12*t)", 0.5)],
+     "[0]lowpass=f=600,volume='exp(-10*t)':eval=frame[n];[1]bandpass=f=1400:w=900,tremolo=f=22:d=0.9,"
+     "volume='0.6*sin(PI*t/0.5)':eval=frame[w];[n][w][2]amix=inputs=3:normalize=0[out]"),
+    # 돌 포탄을 쏘는 둔하고 무거운 소리입니다.
+    ("fire_breach", [noise("brown", 0.8), wave("sin(2*PI*(85-55*t)*t)*exp(-6*t)", 0.8), noise("white", 0.12)],
+     "[0]lowpass=f=450,volume='exp(-6*t)':eval=frame[n];[2]bandpass=f=700:w=500,volume='0.5*exp(-35*t)':eval=frame[c];"
+     "[n][1][c]amix=inputs=3:normalize=0[out]"),
     ("blast", [noise("brown", 1.1), wave("sin(2*PI*(80-50*t)*t)*exp(-6*t)", 1.1), noise("white", 0.2)],
      "[0]lowpass=f=900,volume='exp(-4*t)':eval=frame[n];[2]volume='0.5*exp(-30*t)':eval=frame[c];"
      "[n][1][c]amix=inputs=3:normalize=0[out]"),

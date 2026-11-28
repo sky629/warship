@@ -315,7 +315,10 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
         }
         let radius = match weapon.shot {
             WireShot::Scatter { radius } | WireShot::Bomb { radius } => radius,
-            WireShot::Shell | WireShot::Fire { .. } => return None,
+            WireShot::Shell
+            | WireShot::Fire { .. }
+            | WireShot::Snare { .. }
+            | WireShot::Breach { .. } => return None,
         };
         let age = (tick - fired - flight) / BLAST_TICKS;
         (0.0..1.0).contains(&age).then_some(Seen::Blast(BlastView {

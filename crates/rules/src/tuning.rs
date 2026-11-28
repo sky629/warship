@@ -272,6 +272,10 @@ pub enum Shot {
     Bomb { radius: f32 },
     /// 표적을 따라가서 맞히고, 그 뒤 `secs`초 동안 1초마다 `damage_per_sec`의 피해를 더 줍니다.
     Fire { damage_per_sec: u32, secs: u32 },
+    /// 표적을 따라가서 맞히고, 맞은 배의 속도를 `ticks` 동안 백분율만큼 줄입니다.
+    Snare { percent: u32, ticks: u32 },
+    /// 표적을 따라가서 맞히고, 건물에는 피해의 `structure_percent` 백분율을 줍니다.
+    Breach { structure_percent: u32 },
 }
 
 /// 무기가 쏠 수 있는 표적의 종류입니다. 배에는 플레이어의 배와 NPC 배가 모두 들어갑니다.
@@ -464,10 +468,12 @@ impl WeaponSpec {
             Shot::Shell => true,
             Shot::Scatter { radius } | Shot::Bomb { radius } => is_positive(radius),
             Shot::Fire { secs, .. } => secs > 0,
+            Shot::Snare { percent, ticks } => ticks > 0 && (1..100).contains(&percent),
+            Shot::Breach { structure_percent } => structure_percent > 100,
         };
         if !shot_fits {
             return Err(format!(
-                "weapon {name}: a blast needs a positive radius and a fire must last"
+                "weapon {name}: a blast needs a positive radius, a fire and a snare must last, a snare takes less than 100 percent, and a breach more than 100 percent"
             ));
         }
         Ok(())
@@ -982,6 +988,125 @@ impl Default for Tuning {
                 ),
                 made(900, gun("Long Twelve", 70, 13.0, 25, 12.0, Hits::ShipsOnly)),
                 made(1100, gun("Grand Battery", 110, 6.0, 30, 14.0, both)),
+                // 본진이 파는 값싼 포, 맞은 배를 느리게 하는 막대탄, 건물을 부수는 돌 포탄, 섬의 무기 상점이 파는 중간 값의 포입니다.
+                sold(60, gun("Falconet", 9, 5.0, 20, 16.0, both)),
+                sold(
+                    300,
+                    with(
+                        Shot::Snare {
+                            percent: 20,
+                            ticks: 40,
+                        },
+                        gun("Bar Shot", 14, 5.0, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                sold(
+                    350,
+                    with(
+                        Shot::Breach {
+                            structure_percent: 250,
+                        },
+                        gun("Perrier", 25, 6.0, 40, 12.0, both),
+                    ),
+                ),
+                sold(700, gun("Saker", 60, 7.5, 30, 14.0, both)),
+                // 조합한 무기 둘을 다시 조합하는 무기입니다.
+                made(1200, gun("Volley Gun", 11, 4.5, 2, 18.0, both)),
+                made(1400, gun("Demi-Cannon", 120, 8.5, 34, 13.0, both)),
+                made(
+                    2200,
+                    gun("Long Eighteen", 150, 14.0, 25, 12.0, Hits::ShipsOnly),
+                ),
+                made(
+                    1500,
+                    with(
+                        Shot::Scatter { radius: 2.2 },
+                        gun("Smasher", 170, 4.5, 36, 14.0, both),
+                    ),
+                ),
+                made(
+                    1200,
+                    with(
+                        Shot::Scatter { radius: 2.0 },
+                        gun("Rocket Battery", 60, 10.0, 45, 16.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    2500,
+                    with(
+                        Shot::Bomb { radius: 3.0 },
+                        gun("Great Bombard", 190, 12.0, 55, 8.0, both),
+                    ),
+                ),
+                made(
+                    2300,
+                    with(
+                        Shot::Fire {
+                            damage_per_sec: 28,
+                            secs: 6,
+                        },
+                        gun("Inferno", 60, 6.5, 45, 10.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    800,
+                    with(
+                        Shot::Snare {
+                            percent: 30,
+                            ticks: 50,
+                        },
+                        gun("Sail Ripper", 34, 5.5, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    1900,
+                    with(
+                        Shot::Snare {
+                            percent: 40,
+                            ticks: 60,
+                        },
+                        gun("Mast Breaker", 80, 6.0, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    900,
+                    with(
+                        Shot::Breach {
+                            structure_percent: 250,
+                        },
+                        gun("Battering Gun", 55, 6.5, 40, 12.0, both),
+                    ),
+                ),
+                made(
+                    2100,
+                    with(
+                        Shot::Breach {
+                            structure_percent: 300,
+                        },
+                        gun("Wall Breaker", 120, 7.0, 40, 12.0, both),
+                    ),
+                ),
+                // 종류가 다른 무기 둘을 조합하는 무기입니다.
+                made(
+                    600,
+                    with(
+                        Shot::Fire {
+                            damage_per_sec: 8,
+                            secs: 4,
+                        },
+                        gun("Hot Shot", 30, 5.5, 36, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    800,
+                    with(
+                        Shot::Snare {
+                            percent: 25,
+                            ticks: 40,
+                        },
+                        gun("Chase Gun", 40, 11.0, 28, 12.0, Hits::ShipsOnly),
+                    ),
+                ),
             ],
             recipes: vec![
                 recipe([0, 0], 5, 150),
@@ -991,6 +1116,19 @@ impl Default for Tuning {
                 recipe([9, 9], 12, 300),
                 recipe([2, 2], 13, 300),
                 recipe([5, 5], 14, 400),
+                recipe([6, 6], 19, 200),
+                recipe([10, 10], 20, 300),
+                recipe([13, 13], 21, 400),
+                recipe([7, 7], 22, 300),
+                recipe([11, 11], 23, 300),
+                recipe([8, 8], 24, 300),
+                recipe([12, 12], 25, 300),
+                recipe([16, 16], 26, 200),
+                recipe([26, 26], 27, 300),
+                recipe([17, 17], 28, 200),
+                recipe([28, 28], 29, 300),
+                recipe([0, 9], 30, 150),
+                recipe([2, 16], 31, 200),
             ],
             supplies: vec![
                 supply("Repair Kit", 80, SupplyEffect::Repair { hp: 200 }),
@@ -1077,10 +1215,10 @@ impl Default for Tuning {
             ],
             // 본진과 항구는 기본 무기와 기본 장비를 팔고 선체를 바꾸어 줍니다. 나머지는 섬의 항구가 팝니다.
             home_stock: Stock {
-                weapons: vec![WeaponId(0), WeaponId(1), WeaponId(3)],
+                weapons: [15, 0, 1, 3, 16].map(WeaponId).to_vec(),
                 gear: vec![GearId(0), GearId(1)],
                 supplies: supplies.clone(),
-                recipes: vec![RecipeId(0), RecipeId(1), RecipeId(2), RecipeId(6)],
+                recipes: [0, 1, 2, 6, 7, 10, 14, 15].map(RecipeId).to_vec(),
                 hulls: true,
                 hire: false,
             },
@@ -1212,8 +1350,10 @@ impl Default for Tuning {
                         name: "Gunsmith Isle",
                         pos: Vec2::new(48.0, 36.0),
                         stock: Stock {
-                            weapons: [2, 4, 9, 10, 11].map(WeaponId).to_vec(),
-                            recipes: [3, 4, 5].map(RecipeId).to_vec(),
+                            weapons: [2, 4, 9, 10, 11, 17, 18].map(WeaponId).to_vec(),
+                            recipes: [3, 4, 5, 8, 9, 11, 12, 13, 16, 17, 18, 19]
+                                .map(RecipeId)
+                                .to_vec(),
                             ..Stock::default()
                         },
                     },
