@@ -26,6 +26,7 @@ MATERIALS = {
     "wood": ((0.4, 0.26, 0.13), None),
     "clay": ((0.6, 0.33, 0.2), None),
     "ember": ((1.0, 0.55, 0.1), (1.0, 0.4, 0.05)),
+    "glow": ((1.0, 0.95, 0.6), (1.0, 0.9, 0.4)),
     "stone": ((0.55, 0.53, 0.5), None),
 }
 
@@ -211,6 +212,13 @@ SHOTS = {
     "Inferno": [ball("team", 0.18, at=(0.12, 0.0, 0.0), stretch=1.3), tube("team", -0.5, 0.0, 0.12, 0.17)] + flame(-0.2, 0.09, 0.36) + [ball("ember", 0.07, at=(0.2, 0.0, 0.0))],
     # 빨갛게 달군 포탄입니다.
     "Hot Shot": [ball("ember", 0.13), tube("team", -0.34, 0.0, 0.0, 0.11)],
+    # 납작해서 수면에서 튀는 포탄입니다. 튕기는 횟수가 많은 포의 것일수록 큽니다.
+    "Skipping Shot": [ball("team", 0.12, stretch=1.5), tube("iron", -0.02, 0.123, 0.02, 0.123)],
+    "Ricochet Gun": [ball("team", 0.15, stretch=1.5), tube("iron", -0.07, 0.14, -0.04, 0.147), tube("iron", 0.04, 0.147, 0.07, 0.14)],
+    "Storm Battery": [ball("team", 0.19, stretch=1.5), tube("brass", -0.02, 0.193, 0.02, 0.193), fins("iron", -0.3, -0.1, 0.2)],
+    # 빛을 내며 날아가는 신호탄입니다.
+    "Signal Gun": [ball("glow", 0.1), tube("team", -0.3, 0.0, -0.02, 0.09)],
+    "Beacon Gun": [ball("glow", 0.13), tube("team", -0.42, 0.0, -0.02, 0.12), tube("brass", -0.03, 0.135, 0.03, 0.135)],
 }
 
 

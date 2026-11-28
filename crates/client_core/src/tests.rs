@@ -1211,3 +1211,42 @@ fn the_frame_floats_the_damage_i_deal_and_take_and_the_gold_i_get() {
         "only the notes of my ship"
     );
 }
+
+#[test]
+fn the_frame_flies_a_skipped_shot_from_where_it_hit_to_the_next_enemy() {
+    let skip = WireNote {
+        id: 4,
+        tick: 100,
+        pos: WireVec2::new(11.0, 5.0),
+        amount: 0,
+        kind: WireNoteKind::Skip {
+            from: WireVec2::new(8.0, 5.0),
+            team: WireTeam::Red,
+        },
+    };
+    let room = |tick| {
+        ServerMsg::Snapshot(Box::new(Snapshot {
+            tick,
+            ships: vec![ship(ME, 5.0)],
+            creeps: Vec::new(),
+            structures: Vec::new(),
+            scores: Vec::new(),
+            notes: vec![skip],
+            outcome: None,
+        }))
+    };
+    let mut session = playing();
+    receive(&mut session, 1.00, room(100));
+    receive(&mut session, 1.20, room(104));
+
+    // 1.15초에 보여 주는 것은 101번째 Tick입니다. 튕긴 포탄은 3Tick 동안 날아갑니다.
+    let flying = session.frame(1.15).unwrap();
+    assert_eq!(flying.skips.len(), 1);
+    let shot = flying.skips[0];
+    assert_eq!((shot.id, shot.team), (4, WireTeam::Red));
+    assert!((shot.pos.x - 9.0).abs() < 1e-3 && shot.pos.y == 5.0);
+    assert_eq!(flying.floats, [], "a skip is not a number");
+
+    // 1.30초에 보여 주는 것은 104번째 Tick이고, 포탄은 이미 닿았습니다.
+    assert_eq!(session.frame(1.30).unwrap().skips, []);
+}

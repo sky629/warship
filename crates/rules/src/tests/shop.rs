@@ -34,7 +34,7 @@ fn a_bought_weapon_goes_into_the_first_free_mount_and_costs_its_price() {
 fn a_purchase_is_refused_without_gold_a_free_mount_a_shop_or_a_known_weapon() {
     let (mut s, ship) = customer();
     assert_eq!(
-        s.command(ship, Command::Buy(WeaponId(9))),
+        s.command(ship, Command::Buy(WeaponId(99))),
         Some(Refusal::UnknownItem)
     );
 

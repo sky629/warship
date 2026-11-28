@@ -69,6 +69,8 @@ pub enum Piece {
     Creep(u32),
     Structure(u32),
     Shot(usize),
+    /// 튕긴 포탄입니다. 서버가 그 튕김에 붙인 번호입니다.
+    Skip(u32),
 }
 
 /// 방마다 한 번 놓는 것(수면과 섬)입니다.
@@ -477,6 +479,11 @@ pub fn sync_pieces(
             let at = at + *offset;
             want(piece, &models, &look.shot, material.clone(), at, turns);
         }
+    }
+    for skip in &frame.skips {
+        let at = on_water(skip.pos) + Vec3::Y * skip.lift;
+        let piece = Piece::Skip(skip.id);
+        want(piece, &[], &look.shot, look.team(skip.team), at, false);
     }
 
     let mut seen = Vec::with_capacity(wanted.len());

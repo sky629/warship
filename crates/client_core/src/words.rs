@@ -53,6 +53,11 @@ const NAMES: &[(&str, &str)] = &[
     ("Wall Breaker", "성벽 파쇄포"),
     ("Hot Shot", "달군 포탄"),
     ("Chase Gun", "추격포"),
+    ("Skipping Shot", "물수제비포"),
+    ("Ricochet Gun", "도탄포"),
+    ("Storm Battery", "폭풍 포대"),
+    ("Signal Gun", "신호포"),
+    ("Beacon Gun", "등대포"),
     // 장비
     ("Oak Planking", "참나무 판재"),
     ("Extra Sails", "추가 돛"),

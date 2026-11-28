@@ -11,7 +11,7 @@ use warship_protocol::{
     Snapshot, Welcome, WireItem, WireNoteKind, WireOutcome, WireRefusal, WireScore, WireShot,
     WireStructureKind, WireTarget, WireTeam, WireVec2, WireWeapon,
 };
-use warship_rules::Vec2;
+use warship_rules::{SKIP_TICKS, Vec2};
 
 /// 화면이 보여 주는 방의 모습은 이 시간만큼 이전의 것입니다.
 const DELAY_SECS: f64 = 0.1;
@@ -26,6 +26,8 @@ pub struct Frame {
     pub structures: Vec<StructureView>,
     /// 날아가고 있는 포탄입니다.
     pub shots: Vec<ShotView>,
+    /// 맞은 적에서 다른 적으로 튕겨서 날아가고 있는 포탄입니다.
+    pub skips: Vec<SkipView>,
     /// 방금 터진 산탄과 폭탄의 범위입니다.
     pub blasts: Vec<BlastView>,
     /// 내 배가 방금 준 피해, 받은 피해, 받은 골드입니다. 화면이 떠오르는 숫자로 그립니다.
@@ -143,6 +145,17 @@ pub struct ShotView {
     pub lift: f32,
     /// 포탄의 크기의 배율입니다. 피해가 큰 무기의 포탄이 큽니다.
     pub size: f32,
+}
+
+/// 튕겨서 날아가고 있는 포탄 하나입니다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SkipView {
+    /// 서버가 이 튕김에 붙인 번호입니다. 같은 포탄을 프레임 사이에서 알아보는 데 씁니다.
+    pub id: u32,
+    pub pos: Vec2,
+    pub team: WireTeam,
+    /// 수면 위의 높이입니다.
+    pub lift: f32,
 }
 
 /// 산탄이나 폭탄이 터진 범위입니다. 터진 뒤 잠깐 동안 보입니다.
@@ -318,7 +331,9 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
             WireShot::Shell
             | WireShot::Fire { .. }
             | WireShot::Snare { .. }
-            | WireShot::Breach { .. } => return None,
+            | WireShot::Breach { .. }
+            | WireShot::Skip { .. }
+            | WireShot::Lookout { .. } => return None,
         };
         let age = (tick - fired - flight) / BLAST_TICKS;
         (0.0..1.0).contains(&age).then_some(Seen::Blast(BlastView {
@@ -480,6 +495,20 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
         })
     });
     let floats = floats.collect();
+    let skips = next.notes.iter().filter_map(|note| {
+        let WireNoteKind::Skip { from, team } = note.kind else {
+            return None;
+        };
+        let progress = (tick - note.tick as f32) / SKIP_TICKS as f32;
+        let (from, to) = (Vec2::new(from.x, from.y), Vec2::new(note.pos.x, note.pos.y));
+        (0.0..1.0).contains(&progress).then_some(SkipView {
+            id: note.id,
+            pos: lerp(from, to, progress),
+            team,
+            lift: SHOT_HEIGHT,
+        })
+    });
+    let skips = skips.collect();
     let (mut shots, mut blasts) = (Vec::new(), Vec::new());
     for seen in seen {
         match seen {
@@ -492,6 +521,7 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
         creeps,
         structures,
         shots,
+        skips,
         blasts,
         floats,
         scores: next.scores.clone(),

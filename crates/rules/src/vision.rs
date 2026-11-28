@@ -2,7 +2,8 @@
 
 use crate::ids::Team;
 use crate::math::Vec2;
-use crate::tuning::Tuning;
+use crate::ship::Ship;
+use crate::tuning::{Shot, Tuning};
 use crate::weapon::Target;
 use crate::world::World;
 
@@ -44,18 +45,43 @@ fn vision_of(world: &World, tuning: &Tuning, watcher: Target) -> f32 {
     }
 }
 
+/// 배가 은신한 배를 보는 거리입니다. 단 무기 가운데 가장 먼 `Shot::Lookout`의 거리이고, 그런 무기가 없으면 0입니다.
+fn lookout(ship: &Ship, tuning: &Tuning) -> f32 {
+    let weapons = ship
+        .mounts
+        .iter()
+        .flatten()
+        .filter_map(|mount| mount.weapon());
+    let radii =
+        weapons.filter_map(
+            |weapon| match tuning.weapons.get(usize::from(weapon.0))?.shot {
+                Shot::Lookout { radius } => Some(radius),
+                _ => None,
+            },
+        );
+    radii.fold(0.0, f32::max)
+}
+
 /// 적은 아군의 떠 있는 배, NPC 배, 서 있는 건물 가운데 하나의 시야 거리 안에 있으면 보입니다.
-/// 은신한 배는 건물의 시야 거리 안에 있을 때만 보입니다.
+/// 은신한 배는 건물의 시야 거리 안에 있거나, 은신을 보는 무기(`Shot::Lookout`)를 단 배의 그 무기의 거리 안에 있을 때만 보입니다.
 pub(crate) fn look(world: &World, tuning: &Tuning, tick: u64) -> Sight {
     let mut seen = [Vec::new(), Vec::new(), Vec::new()];
     for team in [Team::RED, Team::BLUE, Team::WILD] {
-        // 시야를 주는 개체의 자리, 시야 거리, 은신한 배도 보는지입니다.
-        let eyes: Vec<(Vec2, f32, bool)> = world
+        // 시야를 주는 개체의 자리, 시야 거리, 은신한 배를 보는 거리입니다.
+        let eyes: Vec<(Vec2, f32, f32)> = world
             .targets()
             .filter(|(_, owner, _)| *owner == team)
             .map(|(watcher, _, pos)| {
-                let detects = matches!(watcher, Target::Structure(_));
-                (pos, vision_of(world, tuning, watcher), detects)
+                let vision = vision_of(world, tuning, watcher);
+                let detects = match watcher {
+                    Target::Structure(_) => vision,
+                    Target::Ship(id) => world
+                        .ships
+                        .get(&id)
+                        .map_or(0.0, |ship| lookout(ship, tuning)),
+                    Target::Creep(_) => 0.0,
+                };
+                (pos, vision, detects)
             })
             .collect();
         let cloaked = |target: Target| match target {
@@ -68,7 +94,8 @@ pub(crate) fn look(world: &World, tuning: &Tuning, tick: u64) -> Sight {
             .filter(|(target, _, pos)| {
                 let hidden = cloaked(*target);
                 eyes.iter().any(|(eye, vision, detects)| {
-                    (*detects || !hidden) && eye.distance(*pos) <= *vision
+                    let distance = eye.distance(*pos);
+                    distance <= *vision && (!hidden || distance <= *detects)
                 })
             })
             .map(|(target, _, pos)| (target, pos))

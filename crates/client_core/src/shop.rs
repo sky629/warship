@@ -71,6 +71,12 @@ pub fn shop_tabs(welcome: &Welcome) -> Vec<ShopTab> {
                 WireShot::Breach { structure_percent } => {
                     format!(", 건물에는 피해의 {structure_percent}%")
                 }
+                WireShot::Skip { jumps, reach } => {
+                    format!(", 거리 {reach} 안의 다른 적으로 {jumps}번 튕김")
+                }
+                WireShot::Lookout { radius } => {
+                    format!(", 거리 {radius} 안의 은신한 배를 봄")
+                }
             };
             format!(
                 "피해 {}, 사거리 {}, 재장전 {}초{shot}",

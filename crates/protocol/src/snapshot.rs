@@ -43,12 +43,14 @@ pub struct WireNote {
     pub kind: WireNoteKind,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum WireNoteKind {
     /// `target`이 피해를 받았습니다. `by`는 포탄을 쏜 배가 받는 진영의 배일 때 그 배의 번호입니다.
     Hit { by: Option<u32>, target: WireTarget },
     /// 이 번호의 배가 골드를 받았습니다.
     Gold { ship: u32 },
+    /// `team`의 포탄이 `from`에서 이 일의 자리로 튕겼습니다. `warship_rules::SKIP_TICKS` 뒤에 닿습니다.
+    Skip { from: WireVec2, team: WireTeam },
 }
 
 /// 배 하나의 점수입니다. 점수판에 보여 줍니다.
@@ -307,7 +309,7 @@ impl Snapshot {
 }
 
 /// `team`의 배가 주었거나 받은 피해, 받은 골드의 보상만 전송 형식으로 바꿉니다.
-/// 준 피해는 맞은 순간에 그 개체가 이 진영에 보이고 있었을 때만 싣습니다. 보이지 않는 적의 자리를 알려 주지 않기 위해서입니다.
+/// 준 피해와 튕긴 포탄은 그 순간에 맞는 개체가 이 진영의 배이거나 이 진영에 보이고 있었을 때만 싣습니다. 보이지 않는 적의 자리를 알려 주지 않기 위해서입니다.
 /// 쏜 배의 번호는 그 배가 이 진영의 배일 때만 싣습니다. 보이지 않는 적이 쏘았다는 것을 알려 주지 않기 위해서입니다.
 fn wire_note(sim: &Sim, team: Team, note: &Note) -> Option<WireNote> {
     let ours = |ship| sim.ship(ship).is_some_and(|ship| ship.team == team);
@@ -321,6 +323,18 @@ fn wire_note(sim: &Sim, team: Team, note: &Note) -> Option<WireNote> {
             })?
         }
         NoteKind::Gold { ship } => ours(ship).then_some(WireNoteKind::Gold { ship: ship.0 })?,
+        NoteKind::Skip {
+            from,
+            target,
+            team: shooter,
+            seen,
+        } => {
+            let taken = matches!(target, Target::Ship(ship) if ours(ship));
+            (taken || seen[team.index()]).then_some(WireNoteKind::Skip {
+                from: WireVec2::new(from.x, from.y),
+                team: shooter.into(),
+            })?
+        }
     };
     Some(WireNote {
         id: note.id,
@@ -424,6 +438,39 @@ mod tests {
     use warship_rules::{CreepId, Vec2};
 
     use super::*;
+
+    #[test]
+    fn a_team_gets_a_skipped_shot_only_when_it_owns_or_sees_the_enemy_the_shot_flies_to() {
+        let mut sim = Sim::new(Tuning::default());
+        let red = sim.join().unwrap();
+        let blue = sim.join().unwrap();
+        let skip = |seen| Note {
+            id: 7,
+            tick: 3,
+            pos: Vec2::new(1.0, 2.0),
+            amount: 0,
+            kind: NoteKind::Skip {
+                from: Vec2::new(4.0, 2.0),
+                target: Target::Ship(blue),
+                team: Team::RED,
+                seen,
+            },
+        };
+        let sent = |team, note: &Note| wire_note(&sim, team, note).map(|note| note.kind);
+        let wire = WireNoteKind::Skip {
+            from: WireVec2::new(4.0, 2.0),
+            team: WireTeam::Red,
+        };
+        let _ = red;
+
+        assert_eq!(sent(Team::RED, &skip([true, false])), Some(wire));
+        assert_eq!(sent(Team::RED, &skip([false, false])), None, "not seen");
+        assert_eq!(
+            sent(Team::BLUE, &skip([false, false])),
+            Some(wire),
+            "its own ship"
+        );
+    }
 
     #[test]
     fn a_team_gets_only_the_notes_of_its_ships_and_no_hit_on_an_enemy_it_did_not_see() {

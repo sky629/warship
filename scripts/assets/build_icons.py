@@ -110,6 +110,17 @@ def stone(cx, cy, r):
     return polygon([(cx + math.cos(turn) * r * reach, cy + math.sin(turn) * r * reach) for turn, reach in turns])
 
 
+def hops(cx, cy, size=1.0):
+    """수면에서 튀는 포탄의 자리입니다. 점이 갈수록 작아집니다."""
+    return union(*[circle(cx + (index - 1) * 0.11 * size, cy - (index % 2) * 0.07 * size, (0.05 - 0.012 * index) * size) for index in range(3)])
+
+
+def flare(cx, cy, r):
+    """빛을 내는 신호탄입니다."""
+    rays = [capsule(cx + math.cos(turn) * r * 1.5, cy + math.sin(turn) * r * 1.5, cx + math.cos(turn) * r * 2.3, cy + math.sin(turn) * r * 2.3, r * 0.22) for turn in [index * math.pi / 3 for index in range(6)]]
+    return union(circle(cx, cy, r), *rays)
+
+
 def moon():
     return minus(circle(0.48, 0.5, 0.3), circle(0.6, 0.42, 0.26))
 
@@ -185,6 +196,11 @@ ICONS = [
     ("weapons", "wall_breaker", [drawn(moved(gun(0.52, 0.16, 3), -0.06, 0.03)), drawn(stone(0.8, 0.19, 0.12))]),
     ("weapons", "hot_shot", [drawn(moved(gun(0.62, 0.17), -0.04, 0.04)), drawn(flame(0.8, 0.26, 0.5))]),
     ("weapons", "chase_gun", [drawn(moved(gun(0.82, 0.12), -0.02, 0.05)), drawn(bar(0.8, 0.2))]),
+    ("weapons", "skipping_shot", [drawn(moved(gun(0.6, 0.15), -0.05, 0.05)), drawn(hops(0.76, 0.24))]),
+    ("weapons", "ricochet_gun", [drawn(moved(gun(0.6, 0.14, 2), -0.05, 0.05)), drawn(hops(0.76, 0.2))]),
+    ("weapons", "storm_battery", [drawn(moved(gun(0.6, 0.12, 3), -0.05, 0.05)), drawn(hops(0.74, 0.17, 1.2))]),
+    ("weapons", "signal_gun", [drawn(moved(gun(0.6, 0.15), -0.05, 0.05)), drawn(flare(0.8, 0.22, 0.045))]),
+    ("weapons", "beacon_gun", [drawn(moved(gun(0.82, 0.12), -0.02, 0.06)), drawn(flare(0.8, 0.2, 0.055))]),
     ("gear", "oak_planking", [board("resource_planks")]),
     ("gear", "extra_sails", [board("flag_triangle")]),
     ("gear", "shipwrights", [game("wrench")]),

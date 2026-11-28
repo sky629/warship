@@ -276,6 +276,11 @@ pub enum Shot {
     Snare { percent: u32, ticks: u32 },
     /// 표적을 따라가서 맞히고, 건물에는 피해의 `structure_percent` 백분율을 줍니다.
     Breach { structure_percent: u32 },
+    /// 표적을 따라가서 맞히고, 맞은 자리에서 `reach` 안의 가장 가까운 다른 적으로 `jumps`번까지 튕겨서 같은 피해를 줍니다.
+    /// 한 번 맞은 적에게는 다시 튕기지 않습니다.
+    Skip { jumps: u8, reach: f32 },
+    /// 표적을 따라가서 맞힙니다. 이 무기를 단 배는 `radius` 안의 은신한 배를 봅니다.
+    Lookout { radius: f32 },
 }
 
 /// 무기가 쏠 수 있는 표적의 종류입니다. 배에는 플레이어의 배와 NPC 배가 모두 들어갑니다.
@@ -470,10 +475,15 @@ impl WeaponSpec {
             Shot::Fire { secs, .. } => secs > 0,
             Shot::Snare { percent, ticks } => ticks > 0 && (1..100).contains(&percent),
             Shot::Breach { structure_percent } => structure_percent > 100,
+            Shot::Skip { jumps, reach } => {
+                (1..=crate::weapon::MAX_JUMPS).contains(&usize::from(jumps)) && is_positive(reach)
+            }
+            Shot::Lookout { radius } => is_positive(radius),
         };
         if !shot_fits {
             return Err(format!(
-                "weapon {name}: a blast needs a positive radius, a fire and a snare must last, a snare takes less than 100 percent, and a breach more than 100 percent"
+                "weapon {name}: a blast and a lookout need a positive radius, a fire and a snare must last, a snare takes less than 100 percent, a breach more than 100 percent, and a skip jumps 1 to {} times over a positive reach",
+                crate::weapon::MAX_JUMPS
             ));
         }
         Ok(())
@@ -1107,6 +1117,52 @@ impl Default for Tuning {
                         gun("Chase Gun", 40, 11.0, 28, 12.0, Hits::ShipsOnly),
                     ),
                 ),
+                // 맞은 뒤에 가까운 다른 적으로 튕기는 포입니다.
+                sold(
+                    400,
+                    with(
+                        Shot::Skip {
+                            jumps: 1,
+                            reach: 3.0,
+                        },
+                        gun("Skipping Shot", 22, 6.0, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    1000,
+                    with(
+                        Shot::Skip {
+                            jumps: 2,
+                            reach: 3.5,
+                        },
+                        gun("Ricochet Gun", 50, 6.5, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    2300,
+                    with(
+                        Shot::Skip {
+                            jumps: 3,
+                            reach: 4.0,
+                        },
+                        gun("Storm Battery", 110, 7.0, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                // 이 포를 단 배는 가까이에 있는 은신한 배를 봅니다.
+                sold(
+                    400,
+                    with(
+                        Shot::Lookout { radius: 7.0 },
+                        gun("Signal Gun", 18, 6.5, 30, 14.0, both),
+                    ),
+                ),
+                made(
+                    900,
+                    with(
+                        Shot::Lookout { radius: 10.0 },
+                        gun("Beacon Gun", 45, 11.0, 28, 12.0, Hits::ShipsOnly),
+                    ),
+                ),
             ],
             recipes: vec![
                 recipe([0, 0], 5, 150),
@@ -1129,6 +1185,9 @@ impl Default for Tuning {
                 recipe([28, 28], 29, 300),
                 recipe([0, 9], 30, 150),
                 recipe([2, 16], 31, 200),
+                recipe([32, 32], 33, 200),
+                recipe([33, 33], 34, 300),
+                recipe([35, 2], 36, 200),
             ],
             supplies: vec![
                 supply("Repair Kit", 80, SupplyEffect::Repair { hp: 200 }),
@@ -1333,7 +1392,10 @@ impl Default for Tuning {
                     Port {
                         name: "North Port",
                         pos: Vec2::new(48.0, 56.0),
+                        // 건물을 부수는 포를 팝니다.
                         stock: Stock {
+                            weapons: vec![WeaponId(17)],
+                            recipes: [16, 17].map(RecipeId).to_vec(),
                             hire: true,
                             ..Stock::default()
                         },
@@ -1341,7 +1403,10 @@ impl Default for Tuning {
                     Port {
                         name: "South Port",
                         pos: Vec2::new(48.0, 8.0),
+                        // 튕기는 포를 팝니다.
                         stock: Stock {
+                            weapons: vec![WeaponId(32)],
+                            recipes: [20, 21].map(RecipeId).to_vec(),
                             hire: true,
                             ..Stock::default()
                         },
@@ -1350,10 +1415,8 @@ impl Default for Tuning {
                         name: "Gunsmith Isle",
                         pos: Vec2::new(48.0, 36.0),
                         stock: Stock {
-                            weapons: [2, 4, 9, 10, 11, 17, 18].map(WeaponId).to_vec(),
-                            recipes: [3, 4, 5, 8, 9, 11, 12, 13, 16, 17, 18, 19]
-                                .map(RecipeId)
-                                .to_vec(),
+                            weapons: [2, 4, 9, 10, 11, 18].map(WeaponId).to_vec(),
+                            recipes: [3, 4, 5, 8, 9, 11, 12, 13, 18, 19].map(RecipeId).to_vec(),
                             ..Stock::default()
                         },
                     },
@@ -1361,8 +1424,10 @@ impl Default for Tuning {
                         name: "Rigging Isle",
                         pos: Vec2::new(48.0, 28.0),
                         stock: Stock {
+                            weapons: vec![WeaponId(35)],
                             gear: vec![GearId(2), GearId(3)],
                             supplies: supplies.clone(),
+                            recipes: vec![RecipeId(22)],
                             ..Stock::default()
                         },
                     },

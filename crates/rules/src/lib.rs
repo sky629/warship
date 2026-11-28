@@ -50,4 +50,4 @@ pub use tuning::{
     SkillEffect, SkillSpec, Stock, StructureSite, StructureSpec, StructureTable, SupplyEffect,
     SupplySpec, TradeSpec, Tuning, Wave, WeaponSpec,
 };
-pub use weapon::Target;
+pub use weapon::{SKIP_TICKS, Target};

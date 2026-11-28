@@ -201,6 +201,10 @@ pub enum WireShot {
     Snare { percent: u32, ticks: u32 },
     /// 건물에 피해의 `structure_percent` 백분율을 주는 돌 포탄입니다.
     Breach { structure_percent: u32 },
+    /// 맞은 자리에서 `reach` 안의 다른 적으로 `jumps`번까지 튕기는 포탄입니다.
+    Skip { jumps: u8, reach: f32 },
+    /// 이 무기를 단 배가 `radius` 안의 은신한 배를 보는 포탄입니다.
+    Lookout { radius: f32 },
 }
 
 impl From<Shot> for WireShot {
@@ -218,6 +222,8 @@ impl From<Shot> for WireShot {
             },
             Shot::Snare { percent, ticks } => WireShot::Snare { percent, ticks },
             Shot::Breach { structure_percent } => WireShot::Breach { structure_percent },
+            Shot::Skip { jumps, reach } => WireShot::Skip { jumps, reach },
+            Shot::Lookout { radius } => WireShot::Lookout { radius },
         }
     }
 }

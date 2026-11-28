@@ -35,6 +35,10 @@ pub(crate) const FIRE_GUN: WeaponId = WeaponId(5);
 pub(crate) const SNARE_GUN: WeaponId = WeaponId(6);
 /// 건물에 피해의 300%를 주는 포입니다.
 pub(crate) const BREACH_GUN: WeaponId = WeaponId(7);
+/// 맞은 자리에서 3타일 안의 다른 적으로 두 번까지 튕기는 포입니다. 쿨다운이 200Tick입니다.
+pub(crate) const SKIP_GUN: WeaponId = WeaponId(8);
+/// 이 포를 단 배는 6타일 안의 은신한 배를 봅니다.
+pub(crate) const LOOKOUT_GUN: WeaponId = WeaponId(9);
 pub(crate) const TWIN_GUNS: RecipeId = RecipeId(0);
 pub(crate) const PLANKING: GearId = GearId(0);
 pub(crate) const SAILS: GearId = GearId(1);
@@ -348,6 +352,18 @@ fn open_sea_tuning() -> Tuning {
                     structure_percent: 300,
                 },
                 ..gun("breach gun", 5.0, Hits::ShipsAndStructures)
+            },
+            WeaponSpec {
+                shot: Shot::Skip {
+                    jumps: 2,
+                    reach: 3.0,
+                },
+                cooldown_ticks: 200,
+                ..gun("skip gun", 5.0, Hits::ShipsAndStructures)
+            },
+            WeaponSpec {
+                shot: Shot::Lookout { radius: 6.0 },
+                ..gun("lookout gun", 5.0, Hits::ShipsAndStructures)
             },
         ],
         skills: vec![

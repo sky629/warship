@@ -4,14 +4,17 @@
 //! `BOMB`은 쏠 때 표적이 있던 자리로 느리게(1초에 5타일) 날아가서, 그 자리의 둘레 2타일 안의 적을 맞힙니다.
 //! `FIRE_GUN`은 맞힌 뒤 2초 동안 1초마다 피해 5를 더 줍니다. 쿨다운이 200Tick이어서 테스트에서는 한 번만 쏩니다.
 //! `SNARE_GUN`은 맞은 배의 속도를 40Tick 동안 50% 줄이고, `BREACH_GUN`은 건물에 피해의 300%를 줍니다.
+//! `SKIP_GUN`은 맞은 자리에서 3타일 안의 가장 가까운 다른 적으로 두 번까지 튕깁니다.
 //! 모든 무기가 사거리 5, 피해 10입니다.
 
 use super::support::{
-    BOMB, BREACH_GUN, FIRE_GUN, GUN, SCATTER_GUN, SNARE_GUN, Scenario, assert_close,
+    BOMB, BREACH_GUN, FIRE_GUN, GUN, SCATTER_GUN, SKIP_GUN, SNARE_GUN, Scenario, assert_close,
 };
 use crate::StructureKind;
 use crate::ids::Team;
 use crate::math::Vec2;
+use crate::note::NoteKind;
+use crate::weapon::{SKIP_TICKS, Target};
 
 #[test]
 fn a_scatter_gun_hits_the_target_and_the_enemies_beside_it() {
@@ -128,4 +131,48 @@ fn a_breach_gun_does_more_damage_to_a_structure_than_to_a_ship() {
         .find(|site| site.id == harbor)
         .map(|site| site.hp);
     assert_eq!(hp, Some(970));
+}
+
+#[test]
+fn a_skip_gun_bounces_to_the_nearest_other_enemies_and_never_back() {
+    let mut s = Scenario::open_sea();
+    let a = s.ship_at(Team::RED, 10.0, 10.0);
+    let first = s.ship_at(Team::BLUE, 14.0, 10.0);
+    let second = s.ship_at(Team::BLUE, 16.0, 10.0);
+    let third = s.ship_at(Team::BLUE, 18.5, 10.0);
+    let fourth = s.ship_at(Team::BLUE, 20.5, 10.0);
+    let friend = s.ship_at(Team::RED, 14.0, 11.0);
+    s.arm(a, SKIP_GUN);
+
+    s.run_ticks(5);
+    assert_eq!(s.ship(first).hp, 990);
+    assert_eq!(s.ship(second).hp, 1000, "the bounce is still flying");
+    let skip = s.sim.notes().iter().find_map(|note| match note.kind {
+        NoteKind::Skip {
+            from, target, team, ..
+        } => Some((from, target, team, note.pos)),
+        _ => None,
+    });
+    let (from, to) = (s.ship(first).pos, s.ship(second).pos);
+    assert_eq!(skip, Some((from, Target::Ship(second), Team::RED, to)));
+
+    s.run_ticks(SKIP_TICKS as u32 * 3);
+    assert_eq!(s.ship(second).hp, 990);
+    assert_eq!(s.ship(third).hp, 990);
+    assert_eq!(s.ship(first).hp, 990, "it does not bounce back");
+    assert_eq!(s.ship(fourth).hp, 1000, "two bounces only");
+    assert_eq!(s.ship(friend).hp, 1000);
+}
+
+#[test]
+fn a_skip_gun_does_not_bounce_to_an_enemy_out_of_its_reach() {
+    let mut s = Scenario::open_sea();
+    let a = s.ship_at(Team::RED, 10.0, 10.0);
+    let first = s.ship_at(Team::BLUE, 14.0, 10.0);
+    let far = s.ship_at(Team::BLUE, 17.5, 10.0);
+    s.arm(a, SKIP_GUN);
+
+    s.run_ticks(20);
+    assert_eq!(s.ship(first).hp, 990);
+    assert_eq!(s.ship(far).hp, 1000);
 }

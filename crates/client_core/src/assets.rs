@@ -91,7 +91,7 @@ pub fn shot_models(weapon: &str, kind: WireShot) -> [String; 2] {
 /// 공격 방식의 이름입니다. 포탄의 모형과 발사음의 파일의 이름에 씁니다.
 pub(crate) fn shot_name(kind: WireShot) -> &'static str {
     match kind {
-        WireShot::Shell => "shell",
+        WireShot::Shell | WireShot::Skip { .. } | WireShot::Lookout { .. } => "shell",
         WireShot::Scatter { .. } => "scatter",
         WireShot::Bomb { .. } => "bomb",
         WireShot::Fire { .. } => "flame",

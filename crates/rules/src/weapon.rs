@@ -4,7 +4,7 @@
 //! 포탄은 개체로 만들지 않습니다. 쏜 순간에 포탄이 닿을 Tick을 정해서 `Impact`로 적어 두고, 그 Tick에 피해를 줍니다.
 //! 쏜 포탄은 표적을 따라가므로 표적이 사거리 밖으로 나가도 맞고, 표적이 그 전에 사라지면 피해가 없습니다.
 //! 무기의 공격 방식(`Shot`)에 따라, 닿을 때 둘레의 적을 함께 맞히거나, 쏠 때 표적이 있던 자리에 떨어지거나, 맞은 뒤에도 피해를 더 주거나,
-//! 맞은 배를 느리게 하거나, 건물에 피해를 더 줍니다.
+//! 맞은 배를 느리게 하거나, 건물에 피해를 더 주거나, 가까운 다른 적으로 튕깁니다.
 
 use crate::ids::{CreepId, ShipId, StructureId, Team};
 use crate::math::Vec2;
@@ -38,6 +38,26 @@ pub(crate) struct Impact {
     pub snare: Option<(u32, u32)>,
     /// 건물에 주는 피해의 백분율입니다. 보통의 포탄은 100입니다.
     pub structure_percent: u32,
+    /// 맞은 뒤에 다른 적으로 튕기는 포탄이면 그 내용입니다.
+    pub skip: Option<Skip>,
+}
+
+/// 포탄 하나가 튕길 수 있는 가장 많은 횟수입니다.
+pub const MAX_JUMPS: usize = 4;
+/// 튕긴 포탄이 다음 적에 닿을 때까지의 Tick 수입니다.
+pub const SKIP_TICKS: u64 = 3;
+
+/// 맞은 뒤에 다른 적으로 튕기는 포탄의 내용입니다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Skip {
+    /// 남은 튕김의 횟수입니다.
+    pub jumps: u8,
+    pub reach: f32,
+    /// 포탄을 쏜 쪽의 진영입니다. 이 진영의 적으로만 튕깁니다.
+    pub team: Team,
+    pub hits: Hits,
+    /// 이 포탄이 이미 맞힌 적입니다.
+    pub struck: [Option<Target>; MAX_JUMPS],
 }
 
 /// 포탄이 닿을 때 피해를 받는 범위입니다.
@@ -174,7 +194,12 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                 hits: spec.hits,
             };
             let blast = match spec.shot {
-                Shot::Shell | Shot::Fire { .. } | Shot::Snare { .. } | Shot::Breach { .. } => None,
+                Shot::Shell
+                | Shot::Fire { .. }
+                | Shot::Snare { .. }
+                | Shot::Breach { .. }
+                | Shot::Skip { .. }
+                | Shot::Lookout { .. } => None,
                 Shot::Scatter { radius } => Some(blast(None, radius)),
                 Shot::Bomb { radius } => Some(blast(Some(at), radius)),
             };
@@ -196,6 +221,16 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                     Shot::Breach { structure_percent } => structure_percent,
                     _ => 100,
                 },
+                skip: match spec.shot {
+                    Shot::Skip { jumps, reach } => Some(Skip {
+                        jumps,
+                        reach,
+                        team,
+                        hits: spec.hits,
+                        struck: [None; MAX_JUMPS],
+                    }),
+                    _ => None,
+                },
             });
             // 불은 포탄이 닿은 뒤 1초마다 표적에 피해를 줍니다.
             if let Shot::Fire {
@@ -212,6 +247,7 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                     burn_ticks: 0,
                     snare: None,
                     structure_percent: 100,
+                    skip: None,
                 });
                 world.impacts.extend(burns);
             }
@@ -295,6 +331,9 @@ pub(crate) fn land_impacts(
             {
                 ship.slow(percent, tick + u64::from(ticks), tick);
             }
+            if let (Some(skip), Some((_, _, pos))) = (impact.skip, hit) {
+                bounce(world, sight, &impact, skip, pos, tick);
+            }
             if world.damage(victim, damage, respawn_at) {
                 kills.push(Kill {
                     target: victim,
@@ -304,6 +343,45 @@ pub(crate) fn land_impacts(
         }
     }
     kills
+}
+
+/// `at`에서 맞은 포탄을 가장 가까운 다른 적으로 튕깁니다. 튕길 적이 `reach` 안에 없으면 아무 일도 없습니다.
+fn bounce(world: &mut World, sight: &Sight, impact: &Impact, skip: Skip, at: Vec2, tick: u64) {
+    let Some(left) = skip.jumps.checked_sub(1) else {
+        return;
+    };
+    let mut struck = skip.struck;
+    if let Some(free) = struck.iter_mut().find(|slot| slot.is_none()) {
+        *free = Some(impact.target);
+    }
+    let fits = |target: Target| {
+        (skip.hits == Hits::ShipsAndStructures || !matches!(target, Target::Structure(_)))
+            && !struck.contains(&Some(target))
+    };
+    let near = world.targets().filter(|(target, team, pos)| {
+        team.is_hostile_to(skip.team) && fits(*target) && pos.distance(at) <= skip.reach
+    });
+    let next = near.min_by(|a, b| a.2.distance(at).total_cmp(&b.2.distance(at)));
+    let Some((target, _, pos)) = next else {
+        return;
+    };
+    world.impacts.push(Impact {
+        due: tick + SKIP_TICKS,
+        target,
+        skip: Some(Skip {
+            jumps: left,
+            struck,
+            ..skip
+        }),
+        ..*impact
+    });
+    let kind = NoteKind::Skip {
+        from: at,
+        target,
+        team: skip.team,
+        seen: Team::ALL.map(|team| sight.sees(team, target)),
+    };
+    world.note(tick, pos, 0, kind);
 }
 
 /// 닿은 포탄이 피해를 주는 개체입니다. 범위가 없는 포탄은 표적 하나이고, 범위가 있는 포탄은 그 범위 안에 있는 쏜 쪽의 적입니다.

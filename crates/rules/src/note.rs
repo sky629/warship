@@ -1,9 +1,9 @@
-//! 화면이 숫자로 보여 주는 일입니다. 포탄이 준 피해와, 배가 보상으로 받은 골드입니다.
+//! 화면이 보여 주는 일입니다. 포탄이 준 피해와 배가 보상으로 받은 골드는 숫자로, 튕긴 포탄은 날아가는 포탄으로 보여 줍니다.
 //!
 //! 규칙은 이 일을 `NOTE_TICKS` 동안 기억합니다. 스냅샷이 그동안 계속 싣고, 화면은 그동안 숫자를 띄웁니다.
 //! 1초마다 들어오는 수입과 판매의 환불은 적지 않습니다.
 
-use crate::ids::ShipId;
+use crate::ids::{ShipId, Team};
 use crate::math::Vec2;
 use crate::weapon::Target;
 
@@ -33,4 +33,12 @@ pub enum NoteKind {
     },
     /// `ship`이 골드를 받았습니다.
     Gold { ship: ShipId },
+    /// `team`의 포탄이 `from`에서 `target`으로 튕겼습니다. 일어난 자리는 그때 `target`이 있던 자리이고,
+    /// 포탄은 `SKIP_TICKS` 뒤에 닿습니다. `seen`은 `Hit`의 것과 같습니다.
+    Skip {
+        from: Vec2,
+        target: Target,
+        team: Team,
+        seen: [bool; 2],
+    },
 }

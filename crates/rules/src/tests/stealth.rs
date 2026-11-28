@@ -1,7 +1,7 @@
-//! 은신 스킬을 확인합니다. 은신한 배는 적의 배와 NPC 배에게 보이지 않고, 적의 건물에게는 보입니다.
+//! 은신 스킬을 확인합니다. 은신한 배는 적의 배와 NPC 배에게 보이지 않고, 적의 건물과 은신을 보는 포를 단 배에게는 보입니다.
 //! 무기를 쏘거나 다른 스킬을 쓰면 은신이 풀립니다.
 
-use super::support::{CLOAK, GUN, REPAIR, Scenario};
+use super::support::{CLOAK, GUN, LOOKOUT_GUN, REPAIR, Scenario};
 use crate::command::Command;
 use crate::ids::Team;
 use crate::weapon::Target;
@@ -67,4 +67,20 @@ fn firing_a_gun_or_casting_another_skill_ends_the_cloak() {
     s.run_ticks(2);
     assert!(!s.ship(ship).cloaked(s.sim.tick()));
     assert!(s.sim.sees(Team::BLUE, Target::Ship(ship)));
+}
+
+#[test]
+fn a_ship_with_a_lookout_gun_sees_a_cloaked_ship_inside_the_radius_of_the_gun() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    let watcher = s.ship_at(Team::BLUE, 17.0, 10.0);
+    s.arm(watcher, LOOKOUT_GUN);
+    s.command(ship, Command::Learn(CLOAK));
+    s.command(ship, Command::Cast(CLOAK));
+    s.run_ticks(1);
+    assert!(!s.sim.sees(Team::BLUE, Target::Ship(ship)), "7 tiles away");
+
+    s.sail_to(watcher, 15.5, 10.0);
+    s.run_ticks(8);
+    assert!(s.sim.sees(Team::BLUE, Target::Ship(ship)), "inside 6 tiles");
 }
