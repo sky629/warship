@@ -34,11 +34,13 @@ pub enum NoteKind {
     /// `ship`이 골드를 받았습니다.
     Gold { ship: ShipId },
     /// `team`의 포탄이 `from`에서 `target`으로 튕겼습니다. 일어난 자리는 그때 `target`이 있던 자리이고,
-    /// 포탄은 `SKIP_TICKS` 뒤에 닿습니다. `seen`은 `Hit`의 것과 같습니다.
+    /// 포탄은 `SKIP_TICKS` 뒤에 닿습니다.
+    /// `shown`은 진영(`Team::index`의 순서)마다 이 튕김을 보여 주어도 되는지입니다. 포탄이 떠난 개체와 닿을 개체를
+    /// 그 진영이 모두 알고 있을 때(자기 진영의 것이거나 그 순간에 보이고 있을 때)만 참입니다.
     Skip {
         from: Vec2,
         target: Target,
         team: Team,
-        seen: [bool; 2],
+        shown: [bool; 2],
     },
 }

@@ -176,3 +176,25 @@ fn a_skip_gun_does_not_bounce_to_an_enemy_out_of_its_reach() {
     assert_eq!(s.ship(first).hp, 990);
     assert_eq!(s.ship(far).hp, 1000);
 }
+
+#[test]
+fn a_skip_to_an_enemy_the_shooting_team_does_not_see_is_shown_only_to_the_other_team() {
+    let mut s = Scenario::open_sea();
+    let a = s.ship_at(Team::RED, 10.0, 10.0);
+    s.ship_at(Team::BLUE, 14.9, 10.0);
+    s.ship_at(Team::BLUE, 17.8, 10.0);
+    let unseen = s.ship_at(Team::BLUE, 20.7, 10.0);
+    s.arm(a, SKIP_GUN);
+
+    s.run_ticks(5 + SKIP_TICKS as u32 * 3);
+    assert!(
+        !s.sim.sees(Team::RED, Target::Ship(unseen)),
+        "10.7 tiles away"
+    );
+    assert_eq!(s.ship(unseen).hp, 990, "the shot still hits it");
+    let shown = s.sim.notes().iter().filter_map(|note| match note.kind {
+        NoteKind::Skip { shown, .. } => Some(shown),
+        _ => None,
+    });
+    assert_eq!(shown.collect::<Vec<_>>(), [[true, true], [false, true]]);
+}

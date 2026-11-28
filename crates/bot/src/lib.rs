@@ -10,7 +10,7 @@
 //! - 그 밖에는 맡은 라인에서 가장 앞선 아군 NPC 배와 함께 싸웁니다. 아군 NPC 배가 없으면 그 라인의 적 건물을 치러 갑니다.
 
 use warship_rules::{
-    Command, GearId, HullId, HullSpec, Item, RecipeId, Ship, ShipId, Sim, SkillEffect,
+    Command, GearId, HullId, HullSpec, Item, RecipeId, Ship, ShipId, Sim, SkillEffect, Stock,
     StructureKind, SupplyEffect, SupplyId, Target, Team, Tuning, Vec2, WeaponId,
 };
 
@@ -65,11 +65,14 @@ pub fn plan(sim: &Sim, id: ShipId) -> Plan {
     let below = |percent: u32| ship.hp * 100 < max_hp * percent;
     let hurt = below(RETREAT_PERCENT) || (sim.at_dock(id) && below(REJOIN_PERCENT));
     let wish = wish(ship, tuning, rank_in_team(sim, ship), sim.at_home(id));
-    let purchase = wish.filter(|(_, cost)| ship.gold >= *cost);
-    if sim.at_home(id)
-        && let Some((command, _)) = purchase
-    {
-        commands.push(command);
+    let purchase = wish.filter(|wish| ship.gold >= wish.cost);
+    // 사려는 것을 파는 상점에 와 있으면 삽니다.
+    let here = purchase.is_some_and(|wish| match wish.port {
+        Some(port) => port.distance(ship.pos) <= tuning.shop.range,
+        None => sim.at_home(id),
+    });
+    if let Some(wish) = purchase.filter(|_| here) {
+        commands.push(wish.command);
     }
     for (id, spec, state) in skills {
         let useful = match spec.effect {
@@ -101,8 +104,8 @@ pub fn plan(sim: &Sim, id: ShipId) -> Plan {
     let dock = tuning.map.base_of(ship.team).filter(|_| hurt);
     let destination = if dock.is_some() {
         dock
-    } else if purchase.is_some() {
-        nearest_shop(sim, ship)
+    } else if let Some(wish) = purchase {
+        wish.port.or_else(|| nearest_shop(sim, ship))
     } else {
         front(sim, ship)
     };
@@ -112,30 +115,70 @@ pub fn plan(sim: &Sim, id: ShipId) -> Plan {
     }
 }
 
-/// 봇이 다음에 사려는 것과 그 값입니다. 봇은 자기 진영의 본진과 항구에서만 사므로, 그 상점이 파는 것 가운데에서 다음 순서로 고릅니다. 더 살 것이 없으면 없습니다.
+/// 봇이 다음에 사려는 것입니다.
+#[derive(Clone, Copy)]
+struct Wish {
+    command: Command,
+    cost: u32,
+    /// 이것을 파는 교역항의 자리입니다. 없으면 자기 진영의 본진과 항구에서 삽니다.
+    port: Option<Vec2>,
+}
+
+/// 봇이 다음에 사려는 것입니다. 무기와 조합은 자기 진영의 상점과 교역항에서 사고, 나머지는 자기 진영의 상점에서만 삽니다.
+/// 다음 순서로 고르고, 더 살 것이 없으면 없습니다.
 /// 1. 재료를 모두 단 조합이 있으면 조합합니다.
 /// 2. 칸이 넷 이상인 선체에서 빈 칸이 하나 남았고 소모품이 없으면, 상점에 있을 때 수리하는 소모품을 삽니다.
 /// 3. 빈 칸이 있으면 아이템을 삽니다. 칸 셋마다 둘은 무기, 하나는 장비입니다.
-///    무기와 장비는 이미 단 수에 따라 표를 돌아가며 골라서, 여러 종류를 섞어 답니다.
+///    단 무기와 조합할 짝이 모자라면 그 짝을 사고, 그런 무기가 없으면 진영 안의 순서와 이미 단 수에 따라 표를 돌아가며 고릅니다.
 /// 4. 더 비싼 전투용 선체로 바꿉니다.
-fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<(Command, u32)> {
+fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<Wish> {
     let hull = tuning.hull(ship.hull);
     let stock = &tuning.home_stock;
+    // 자기 진영의 상점이 앞이고, 교역항이 그 뒤입니다.
+    let ports = tuning
+        .map
+        .ports
+        .iter()
+        .map(|port| (Some(port.pos), &port.stock));
+    let shops: Vec<(Option<Vec2>, &Stock)> = std::iter::once((None, stock)).chain(ports).collect();
     let mounted = || ship.mounts.iter().flatten();
     let carried: Vec<WeaponId> = mounted().filter_map(|mount| mount.weapon()).collect();
     let gear = mounted().filter_map(|mount| mount.gear()).count();
-    let ready = stock.recipes.iter().map(|id| usize::from(id.0));
-    let ready = ready.clone().find(|index| {
+    let held = |part: &WeaponId| carried.iter().filter(|w| *w == part).count();
+    let recipes = shops.iter().flat_map(|(port, stock)| {
+        let recipes = stock.recipes.iter();
+        recipes.map(move |id| (*port, usize::from(id.0)))
+    });
+    let ready = recipes.clone().find(|(_, index)| {
         let recipe = &tuning.recipes[*index];
         let needed = |part: &WeaponId| recipe.parts.iter().filter(|p| *p == part).count();
-        let held = |part: &WeaponId| carried.iter().filter(|w| *w == part).count();
         recipe.parts.iter().all(|part| held(part) >= needed(part))
     });
-    if let Some(index) = ready {
-        let recipe = RecipeId(index as u16);
-        return Some((Command::Combine(recipe), tuning.recipes[index].price));
+    if let Some((port, index)) = ready {
+        return Some(Wish {
+            command: Command::Combine(RecipeId(index as u16)),
+            cost: tuning.recipes[index].price,
+            port,
+        });
     }
-    let for_sale: Vec<usize> = stock.weapons.iter().map(|id| usize::from(id.0)).collect();
+    let for_sale: Vec<(Option<Vec2>, usize)> = shops
+        .iter()
+        .flat_map(|(port, stock)| {
+            let weapons = stock.weapons.iter();
+            weapons.map(move |id| (*port, usize::from(id.0)))
+        })
+        .collect();
+    // 단 무기가 재료인 조합에서 아직 모자란 재료입니다.
+    let missing = recipes.clone().find_map(|(_, index)| {
+        let recipe = &tuning.recipes[index];
+        let needed = |part: &WeaponId| recipe.parts.iter().filter(|p| *p == part).count();
+        let started = recipe.parts.iter().any(|part| held(part) > 0);
+        let part = recipe.parts.iter().find(|part| held(part) < needed(part))?;
+        let sold = for_sale
+            .iter()
+            .find(|(_, index)| *index == usize::from(part.0));
+        sold.filter(|_| started).copied()
+    });
     let supplies = mounted().filter(|mount| matches!(mount.item, Item::Supply(_)));
     let supplies = supplies.count();
     let free = hull.mounts.saturating_sub(carried.len() + gear + supplies);
@@ -146,10 +189,11 @@ fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<(Com
         .find(|index| matches!(tuning.supplies[*index].effect, SupplyEffect::Repair { .. }));
     let reserved = free == 1 && supplies == 0 && hull.mounts >= KIT_MOUNTS;
     if let Some(index) = kit.filter(|_| reserved && at_shop) {
-        return Some((
-            Command::BuySupply(SupplyId(index as u16)),
-            tuning.supplies[index].price,
-        ));
+        return Some(Wish {
+            command: Command::BuySupply(SupplyId(index as u16)),
+            cost: tuning.supplies[index].price,
+            port: None,
+        });
     }
     // 소모품을 사러 상점까지 가지는 않습니다. 그 칸은 다음에 상점에 들를 때까지 비워 둡니다.
     let free = free > 0 && !(reserved && kit.is_some());
@@ -157,15 +201,20 @@ fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<(Com
     let wants_gear = !stock.gear.is_empty() && gear * 2 < carried.len();
     if free && wants_gear {
         let index = usize::from(stock.gear[gear % stock.gear.len()].0);
-        return Some((
-            Command::BuyGear(GearId(index as u16)),
-            tuning.gear[index].price,
-        ));
+        return Some(Wish {
+            command: Command::BuyGear(GearId(index as u16)),
+            cost: tuning.gear[index].price,
+            port: None,
+        });
     }
     if free && !for_sale.is_empty() {
-        let index = for_sale[carried.len() % for_sale.len()];
-        let weapon = WeaponId(index as u16);
-        return Some((Command::Buy(weapon), tuning.weapons[index].price));
+        let next = for_sale[(rank + carried.len()) % for_sale.len()];
+        let (port, index) = missing.unwrap_or(next);
+        return Some(Wish {
+            command: Command::Buy(WeaponId(index as u16)),
+            cost: tuning.weapons[index].price,
+            port,
+        });
     }
     // 지금 선체보다 비싼 전투용 선체 가운데 가장 싼 값의 선체로 바꿉니다. 그 값의 선체가 여럿이면 진영 안의 순서에 따라 다른 것을 골라서, 두 진영이 같은 구성이 됩니다.
     if !stock.hulls {
@@ -186,7 +235,11 @@ fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<(Com
     let (next, spec) = (HullId(index as u16), &tuning.hulls[index]);
     let refund = u64::from(hull.price) * u64::from(tuning.shop.refund_percent) / 100;
     let cost = spec.price.saturating_sub(refund as u32);
-    Some((Command::ChangeHull(next), cost))
+    Some(Wish {
+        command: Command::ChangeHull(next),
+        cost,
+        port: None,
+    })
 }
 
 /// 배에 달린 무기 가운데 가장 짧은 사거리입니다. 이 거리 안의 적은 모든 무기가 쏠 수 있습니다. 무기가 없으면 0입니다.
@@ -326,6 +379,39 @@ mod tests {
             assert_eq!(ship.skill_points(sim.tuning()), 0);
             assert_eq!(ship.refusal, None, "ship {id:?}");
         }
+    }
+
+    #[test]
+    fn bots_combine_weapons_and_buy_weapons_that_only_a_port_sells() {
+        let (mut sim, ships) = full_room();
+
+        play(&mut sim, &ships, 12_000);
+
+        let tuning = sim.tuning();
+        let carried = ships.iter().flat_map(|id| {
+            let ship = sim.ship(*id).expect("the ship is in the room");
+            let mounts = ship.mounts.iter().flatten();
+            mounts
+                .filter_map(|mount| mount.weapon())
+                .collect::<Vec<_>>()
+        });
+        let carried: Vec<WeaponId> = carried.collect();
+        let made = |weapon: &WeaponId| !tuning.weapons[usize::from(weapon.0)].buyable;
+        let port_only = |weapon: &WeaponId| {
+            let ports = tuning.map.ports.iter();
+            let sold_at_a_port = ports
+                .clone()
+                .any(|port| port.stock.weapons.contains(weapon));
+            sold_at_a_port && !tuning.home_stock.weapons.contains(weapon)
+        };
+        assert!(
+            carried.iter().any(made),
+            "no combined weapon in {carried:?}"
+        );
+        assert!(
+            carried.iter().any(port_only),
+            "no port weapon in {carried:?}"
+        );
     }
 
     #[test]

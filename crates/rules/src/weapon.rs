@@ -362,9 +362,13 @@ fn bounce(world: &mut World, sight: &Sight, impact: &Impact, skip: Skip, at: Vec
         team.is_hostile_to(skip.team) && fits(*target) && pos.distance(at) <= skip.reach
     });
     let next = near.min_by(|a, b| a.2.distance(at).total_cmp(&b.2.distance(at)));
-    let Some((target, _, pos)) = next else {
+    let Some((target, owner, pos)) = next else {
         return;
     };
+    let source = world
+        .targets()
+        .find(|(target, ..)| *target == impact.target);
+    let source = source.map(|(_, owner, _)| owner);
     world.impacts.push(Impact {
         due: tick + SKIP_TICKS,
         target,
@@ -375,11 +379,17 @@ fn bounce(world: &mut World, sight: &Sight, impact: &Impact, skip: Skip, at: Vec
         }),
         ..*impact
     });
+    // 한 진영이 모르는 개체의 자리를 그 진영에 알려 주지 않습니다.
+    let knows = |team: Team, target: Target, owner: Team| owner == team || sight.sees(team, target);
+    let shown = Team::ALL.map(|team| {
+        source.is_some_and(|source| knows(team, impact.target, source))
+            && knows(team, target, owner)
+    });
     let kind = NoteKind::Skip {
         from: at,
         target,
         team: skip.team,
-        seen: Team::ALL.map(|team| sight.sees(team, target)),
+        shown,
     };
     world.note(tick, pos, 0, kind);
 }
