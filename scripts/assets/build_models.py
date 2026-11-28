@@ -69,20 +69,6 @@ BALL = [part("cannon-ball", team=True)]
 
 # 폴더, 파일 이름, 놓을 것, X 방향의 크기, 바닥을 수면에 놓는지입니다.
 MODELS = [
-    ("hulls", "sloop", ship("ship-small"), 1.3, True),
-    ("hulls", "lugger", ship("ship-small"), 1.3, True),
-    ("hulls", "cutter", ship("ship-pirate-small"), 1.3, True),
-    ("hulls", "brig", ship("ship-medium"), 1.3, True),
-    ("hulls", "corvette", ship("ship-pirate-medium"), 1.3, True),
-    ("hulls", "frigate", ship("ship-medium"), 1.3, True),
-    ("hulls", "tender", ship("ship-medium"), 1.3, True),
-    ("hulls", "xebec", ship("ship-pirate-medium"), 1.3, True),
-    ("hulls", "merchantman", ship("ship-large"), 1.3, True),
-    ("hulls", "galleon", ship("ship-large"), 1.3, True),
-    ("hulls", "bulwark", ship("ship-large"), 1.3, True),
-    ("hulls", "bomb_ketch", ship("ship-pirate-large"), 1.3, True),
-    ("hulls", "man_of_war", ship("ship-large"), 1.3, True),
-    ("hulls", "ship_of_the_line", ship("ship-large"), 1.3, True),
     ("creeps", "cutter", ship("ship-pirate-small"), 0.7, True),
     ("creeps", "brig", ship("ship-pirate-medium"), 0.7, True),
     ("creeps", "sea_raider", ship("ship-ghost"), 0.7, True),

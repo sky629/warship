@@ -8,10 +8,10 @@
 파일의 이름은 무기의 이름을 소문자로 바꾸고 글자와 숫자가 아닌 것을 `_`로 바꾼 것입니다.
 """
 
-import json
 import math
-import struct
 from pathlib import Path
+
+from mesh import pack
 
 OUT = Path(__file__).resolve().parents[2] / "crates/client/assets/models/shots"
 SIDES = 12
@@ -175,58 +175,7 @@ def file_name(weapon):
 
 
 def build(parts):
-    """도형들을 재질마다 한 묶음으로 모아서 glb 파일의 내용을 만듭니다."""
-    names = [name for name in MATERIALS if any(part[0] == name for part in parts)]
-    materials = []
-    for name in names:
-        color, glow = MATERIALS[name]
-        material = {"name": name, "pbrMetallicRoughness": {"baseColorFactor": [*color, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.8}}
-        if glow:
-            material["emissiveFactor"] = list(glow)
-        materials.append(material)
-    binary = bytearray()
-    views, accessors, primitives = [], [], []
-
-    def store(data, target, kind, count, extra):
-        views.append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(data), "target": target})
-        accessors.append({"bufferView": len(views) - 1, "componentType": kind, "count": count, **extra})
-        binary.extend(data)
-        binary.extend(b"\0" * (-len(binary) % 4))
-        return len(accessors) - 1
-
-    for index, name in enumerate(names):
-        points, normals, faces = [], [], []
-        for material, part_points, part_normals, part_faces in parts:
-            if material != name:
-                continue
-            base = len(points)
-            points += [tuple(value * SCALE for value in point) for point in part_points]
-            normals += part_normals
-            faces += [tuple(corner + base for corner in face) for face in part_faces]
-        low = [min(point[axis] for point in points) for axis in range(3)]
-        high = [max(point[axis] for point in points) for axis in range(3)]
-        flat = lambda rows: struct.pack(f"<{len(rows) * 3}f", *(value for row in rows for value in row))
-        position = store(flat(points), 34962, 5126, len(points), {"type": "VEC3", "min": low, "max": high})
-        normal = store(flat(normals), 34962, 5126, len(points), {"type": "VEC3"})
-        corners = [corner for face in faces for corner in face]
-        indices = store(struct.pack(f"<{len(corners)}H", *corners), 34963, 5123, len(corners), {"type": "SCALAR"})
-        primitives.append({"attributes": {"POSITION": position, "NORMAL": normal}, "indices": indices, "material": index})
-
-    out = {
-        "asset": {"version": "2.0", "generator": "warship build_shots.py"},
-        "scene": 0,
-        "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": "model", "mesh": 0}],
-        "meshes": [{"name": "shot", "primitives": primitives}],
-        "materials": materials,
-        "accessors": accessors,
-        "bufferViews": views,
-        "buffers": [{"byteLength": len(binary)}],
-    }
-    text = json.dumps(out, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
-    total = 12 + 8 + len(text) + 8 + len(binary)
-    return b"glTF" + struct.pack("<II", 2, total) + struct.pack("<I", len(text)) + b"JSON" + text + struct.pack("<I", len(binary)) + b"BIN\0" + bytes(binary)
+    return pack(parts, MATERIALS, "warship build_shots.py", lambda point: tuple(value * SCALE for value in point))
 
 
 def main():
