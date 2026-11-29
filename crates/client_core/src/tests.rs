@@ -948,7 +948,7 @@ fn a_bomb_flies_in_an_arc_to_the_place_it_was_aimed_at() {
     );
     assert_eq!(bomb.kind, WireShot::Bomb { radius: 2.0 });
     assert!((bomb.lift - 3.0).abs() < 1e-3);
-    assert_eq!(bomb.size, 2.1, "a heavy shot is drawn larger");
+    assert_eq!(bomb.size, 1.2, "a heavy shot is drawn larger");
     assert_eq!(frame.blasts, []);
 
     // 폭탄은 24번째 Tick에 떨어지고, 그 뒤 8Tick 동안 터진 범위가 겨눈 자리에 보입니다.

@@ -121,6 +121,15 @@ def flare(cx, cy, r):
     return union(circle(cx, cy, r), *rays)
 
 
+def hook(cx, cy, size=1.0):
+    """줄을 매는 고리가 달린 갈고리입니다."""
+    r = 0.1 * size
+    ring = minus(circle(cx, cy - r * 1.5, r * 0.45), circle(cx, cy - r * 1.5, r * 0.2))
+    shaft = capsule(cx, cy - r * 1.1, cx, cy + r, r * 0.16)
+    prongs = [capsule(cx, cy + r, cx + side * r * 0.95, cy + r * 0.1, r * 0.16) for side in (-1.0, 1.0)]
+    return union(ring, shaft, *prongs)
+
+
 def moon():
     return minus(circle(0.48, 0.5, 0.3), circle(0.6, 0.42, 0.26))
 
@@ -201,6 +210,19 @@ ICONS = [
     ("weapons", "storm_battery", [drawn(moved(gun(0.6, 0.12, 3), -0.05, 0.05)), drawn(hops(0.74, 0.17, 1.2))]),
     ("weapons", "signal_gun", [drawn(moved(gun(0.6, 0.15), -0.05, 0.05)), drawn(flare(0.8, 0.22, 0.045))]),
     ("weapons", "beacon_gun", [drawn(moved(gun(0.82, 0.12), -0.02, 0.06)), drawn(flare(0.8, 0.2, 0.055))]),
+    ("weapons", "twin_falconets", [drawn(gun(0.5, 0.11, 2))]),
+    ("weapons", "organ_gun", [drawn(gun(0.5, 0.09, 4))]),
+    ("weapons", "basilisk", [drawn(gun(0.7, 0.15, 2)), drawn(pips(2))]),
+    ("weapons", "congreve_battery", [drawn(union(*[rocket(0.22 + 0.14 * index, 0.46 + 0.01 * index, 0.42) for index in range(5)])), drawn(pips(3))]),
+    ("weapons", "royal_cannon", [drawn(gun(0.74, 0.12, 3)), drawn(pips(4))]),
+    ("weapons", "lighthouse_battery", [drawn(moved(gun(0.82, 0.11, 2), -0.02, 0.07)), drawn(flare(0.8, 0.19, 0.06))]),
+    ("weapons", "carcass", [drawn(mortar(1.0)), drawn(flame(0.78, 0.32, 0.5))]),
+    ("weapons", "blunderbuss", [drawn(moved(swivel(), -0.06, 0.03)), drawn(pellets(0.82, 0.24, 0.045))]),
+    ("weapons", "stone_mortar", [drawn(mortar(1.0)), drawn(stone(0.78, 0.3, 0.09))]),
+    ("weapons", "hail_shot", [drawn(moved(gun(0.5, 0.25), -0.06, 0.04)), drawn(hops(0.76, 0.22))]),
+    ("weapons", "grapnel_gun", [drawn(moved(gun(0.6, 0.15), -0.06, 0.05)), drawn(hook(0.8, 0.26))]),
+    ("weapons", "boarding_gun", [drawn(moved(gun(0.6, 0.14, 2), -0.06, 0.05)), drawn(hook(0.8, 0.24))]),
+    ("weapons", "corsair_battery", [drawn(moved(gun(0.6, 0.12, 3), -0.06, 0.05)), drawn(hook(0.8, 0.22, 1.15))]),
     ("gear", "oak_planking", [board("resource_planks")]),
     ("gear", "extra_sails", [board("flag_triangle")]),
     ("gear", "shipwrights", [game("wrench")]),

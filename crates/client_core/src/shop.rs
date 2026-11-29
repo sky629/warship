@@ -77,6 +77,9 @@ pub fn shop_tabs(welcome: &Welcome) -> Vec<ShopTab> {
                 WireShot::Lookout { radius } => {
                     format!(", 거리 {radius} 안의 은신한 배를 봄")
                 }
+                WireShot::Leech { percent } => {
+                    format!(", 준 피해의 {percent}%만큼 자기 배를 수리")
+                }
             };
             format!(
                 "피해 {}, 사거리 {}, 재장전 {}초{shot}",

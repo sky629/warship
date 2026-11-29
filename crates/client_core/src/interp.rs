@@ -323,7 +323,7 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
                 team,
                 kind: weapon.shot,
                 lift: SHOT_HEIGHT + arc,
-                size: (0.6 + weapon.damage as f32 / 40.0).min(2.5),
+                size: (0.8 + weapon.damage as f32 / 150.0).min(2.0),
             }));
         }
         let radius = match weapon.shot {
@@ -333,7 +333,8 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
             | WireShot::Snare { .. }
             | WireShot::Breach { .. }
             | WireShot::Skip { .. }
-            | WireShot::Lookout { .. } => return None,
+            | WireShot::Lookout { .. }
+            | WireShot::Leech { .. } => return None,
         };
         let age = (tick - fired - flight) / BLAST_TICKS;
         (0.0..1.0).contains(&age).then_some(Seen::Blast(BlastView {

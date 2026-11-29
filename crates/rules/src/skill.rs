@@ -83,6 +83,7 @@ pub(crate) fn cast(
             snare: None,
             structure_percent: 100,
             skip: None,
+            leech_percent: 0,
         }));
     }
     // 범위 안의 다른 배에 주는 효과입니다. 아군 수리는 자기 배도 받습니다.

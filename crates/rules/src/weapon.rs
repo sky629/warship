@@ -4,7 +4,7 @@
 //! 포탄은 개체로 만들지 않습니다. 쏜 순간에 포탄이 닿을 Tick을 정해서 `Impact`로 적어 두고, 그 Tick에 피해를 줍니다.
 //! 쏜 포탄은 표적을 따라가므로 표적이 사거리 밖으로 나가도 맞고, 표적이 그 전에 사라지면 피해가 없습니다.
 //! 무기의 공격 방식(`Shot`)에 따라, 닿을 때 둘레의 적을 함께 맞히거나, 쏠 때 표적이 있던 자리에 떨어지거나, 맞은 뒤에도 피해를 더 주거나,
-//! 맞은 배를 느리게 하거나, 건물에 피해를 더 주거나, 가까운 다른 적으로 튕깁니다.
+//! 맞은 배를 느리게 하거나, 건물에 피해를 더 주거나, 가까운 다른 적으로 튕기거나, 쏜 배의 HP를 채웁니다.
 
 use crate::ids::{CreepId, ShipId, StructureId, Team};
 use crate::math::Vec2;
@@ -40,6 +40,8 @@ pub(crate) struct Impact {
     pub structure_percent: u32,
     /// 맞은 뒤에 다른 적으로 튕기는 포탄이면 그 내용입니다.
     pub skip: Option<Skip>,
+    /// 쏜 배의 HP를 채우는 양의, 피해에 대한 백분율입니다. 채우지 않는 포탄은 0입니다.
+    pub leech_percent: u32,
 }
 
 /// 포탄 하나가 튕길 수 있는 가장 많은 횟수입니다.
@@ -199,7 +201,8 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                 | Shot::Snare { .. }
                 | Shot::Breach { .. }
                 | Shot::Skip { .. }
-                | Shot::Lookout { .. } => None,
+                | Shot::Lookout { .. }
+                | Shot::Leech { .. } => None,
                 Shot::Scatter { radius } => Some(blast(None, radius)),
                 Shot::Bomb { radius } => Some(blast(Some(at), radius)),
             };
@@ -231,6 +234,10 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                     }),
                     _ => None,
                 },
+                leech_percent: match spec.shot {
+                    Shot::Leech { percent } => percent,
+                    _ => 0,
+                },
             });
             // 불은 포탄이 닿은 뒤 1초마다 표적에 피해를 줍니다.
             if let Shot::Fire {
@@ -248,6 +255,7 @@ pub(crate) fn fire_all(world: &mut World, sight: &Sight, tuning: &Tuning, tick: 
                     snare: None,
                     structure_percent: 100,
                     skip: None,
+                    leech_percent: 0,
                 });
                 world.impacts.extend(burns);
             }
@@ -330,6 +338,13 @@ pub(crate) fn land_impacts(
                 && let Some(ship) = world.ships.get_mut(&id)
             {
                 ship.slow(percent, tick + u64::from(ticks), tick);
+            }
+            if let (Some(by), Some(_)) = (impact.by, hit)
+                && impact.leech_percent > 0
+                && let Some(ship) = world.ships.get_mut(&by).filter(|ship| ship.is_afloat())
+            {
+                let gain = damage * impact.leech_percent / 100;
+                ship.hp = (ship.hp + gain).min(ship.max_hp(tuning));
             }
             if let (Some(skip), Some((_, _, pos))) = (impact.skip, hit) {
                 bounce(world, sight, &impact, skip, pos, tick);

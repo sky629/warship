@@ -5,10 +5,12 @@
 //! `FIRE_GUN`은 맞힌 뒤 2초 동안 1초마다 피해 5를 더 줍니다. 쿨다운이 200Tick이어서 테스트에서는 한 번만 쏩니다.
 //! `SNARE_GUN`은 맞은 배의 속도를 40Tick 동안 50% 줄이고, `BREACH_GUN`은 건물에 피해의 300%를 줍니다.
 //! `SKIP_GUN`은 맞은 자리에서 3타일 안의 가장 가까운 다른 적으로 두 번까지 튕깁니다.
+//! `LEECH_GUN`은 쏜 배의 HP를 피해의 50%만큼 채웁니다.
 //! 모든 무기가 사거리 5, 피해 10입니다.
 
 use super::support::{
-    BOMB, BREACH_GUN, FIRE_GUN, GUN, SCATTER_GUN, SKIP_GUN, SNARE_GUN, Scenario, assert_close,
+    BOMB, BREACH_GUN, FIRE_GUN, GUN, LEECH_GUN, SCATTER_GUN, SKIP_GUN, SNARE_GUN, Scenario,
+    assert_close,
 };
 use crate::StructureKind;
 use crate::ids::Team;
@@ -197,4 +199,41 @@ fn a_skip_to_an_enemy_the_shooting_team_does_not_see_is_shown_only_to_the_other_
         _ => None,
     });
     assert_eq!(shown.collect::<Vec<_>>(), [[true, true], [false, true]]);
+}
+
+#[test]
+fn a_leech_gun_repairs_the_ship_that_fired_by_a_share_of_the_damage() {
+    let mut s = Scenario::open_sea();
+    let a = s.ship_at(Team::RED, 10.0, 10.0);
+    let target = s.ship_at(Team::BLUE, 14.0, 10.0);
+    s.arm(a, LEECH_GUN);
+    s.set_ship_hp(a, 900);
+
+    s.run_ticks(5);
+
+    assert_eq!(s.ship(target).hp, 990);
+    assert_eq!(s.ship(a).hp, 905);
+}
+
+#[test]
+fn a_leech_gun_does_not_repair_past_the_full_hp_or_raise_a_sunk_ship() {
+    let mut s = Scenario::open_sea();
+    let a = s.ship_at(Team::RED, 10.0, 10.0);
+    s.ship_at(Team::BLUE, 14.0, 10.0);
+    s.arm(a, LEECH_GUN);
+    s.set_ship_hp(a, 998);
+    s.run_ticks(5);
+    assert_eq!(s.ship(a).hp, 1000);
+
+    // 먼저 쏜 적의 포탄이 먼저 닿아서 배가 가라앉고, 그 뒤에 배가 쏜 포탄이 닿습니다.
+    let mut s = Scenario::open_sea();
+    let enemy = s.ship_at(Team::BLUE, 14.0, 10.0);
+    let a = s.ship_at(Team::RED, 10.0, 10.0);
+    s.arm(enemy, GUN);
+    s.arm(a, LEECH_GUN);
+    s.set_ship_hp(a, 5);
+    s.run_ticks(5);
+    assert_eq!(s.ship(enemy).hp, 990);
+    assert_eq!(s.ship(a).hp, 0);
+    assert!(!s.ship(a).is_afloat());
 }

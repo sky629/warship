@@ -205,6 +205,8 @@ pub enum WireShot {
     Skip { jumps: u8, reach: f32 },
     /// 이 무기를 단 배가 `radius` 안의 은신한 배를 보는 포탄입니다.
     Lookout { radius: f32 },
+    /// 쏜 배의 HP를 피해의 `percent` 백분율만큼 채우는 포탄입니다.
+    Leech { percent: u32 },
 }
 
 impl From<Shot> for WireShot {
@@ -224,6 +226,7 @@ impl From<Shot> for WireShot {
             Shot::Breach { structure_percent } => WireShot::Breach { structure_percent },
             Shot::Skip { jumps, reach } => WireShot::Skip { jumps, reach },
             Shot::Lookout { radius } => WireShot::Lookout { radius },
+            Shot::Leech { percent } => WireShot::Leech { percent },
         }
     }
 }

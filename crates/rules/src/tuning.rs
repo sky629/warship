@@ -281,6 +281,8 @@ pub enum Shot {
     Skip { jumps: u8, reach: f32 },
     /// 표적을 따라가서 맞힙니다. 이 무기를 단 배는 `radius` 안의 은신한 배를 봅니다.
     Lookout { radius: f32 },
+    /// 표적을 따라가서 맞히고, 쏜 배의 HP를 피해의 `percent` 백분율만큼 채웁니다.
+    Leech { percent: u32 },
 }
 
 /// 무기가 쏠 수 있는 표적의 종류입니다. 배에는 플레이어의 배와 NPC 배가 모두 들어갑니다.
@@ -479,10 +481,11 @@ impl WeaponSpec {
                 (1..=crate::weapon::MAX_JUMPS).contains(&usize::from(jumps)) && is_positive(reach)
             }
             Shot::Lookout { radius } => is_positive(radius),
+            Shot::Leech { percent } => (1..=100).contains(&percent),
         };
         if !shot_fits {
             return Err(format!(
-                "weapon {name}: a blast and a lookout need a positive radius, a fire and a snare must last, a snare takes less than 100 percent, a breach more than 100 percent, and a skip jumps 1 to {} times over a positive reach",
+                "weapon {name}: a blast and a lookout need a positive radius, a fire and a snare must last, a snare takes less than 100 percent, a breach more than 100 percent, a leech 1 to 100 percent, and a skip jumps 1 to {} times over a positive reach",
                 crate::weapon::MAX_JUMPS
             ));
         }
@@ -897,13 +900,13 @@ impl Default for Tuning {
                 },
                 hull("Cutter", 250, 450, 4.8, 3, &[sail, night]),
                 hull("Brig", 500, 650, 3.8, 4, &[patch, grape, sail]),
-                hull("Corvette", 500, 480, 4.6, 4, &[grape, sail, chain, night]),
+                hull("Corvette", 500, 600, 4.6, 4, &[grape, sail, chain, night]),
                 hull("Frigate", 1100, 950, 3.6, 5, &[patch, grape, broadside]),
                 HullSpec {
                     repair_per_sec: 4,
                     ..hull("Tender", 1100, 800, 3.7, 5, &[patch, rally, sail])
                 },
-                hull("Xebec", 1100, 780, 4.4, 5, &[grape, sail, chain, night]),
+                hull("Xebec", 1100, 900, 4.4, 5, &[grape, sail, chain, night]),
                 HullSpec {
                     trader: true,
                     ..hull("Merchantman", 1500, 500, 4.2, 6, &[patch, sail])
@@ -913,7 +916,7 @@ impl Default for Tuning {
                     armor_percent: 15,
                     ..hull("Bulwark", 2000, 1400, 2.9, 6, &[patch, iron, chain])
                 },
-                hull("Bomb Ketch", 2000, 1250, 3.1, 6, &[grape, broadside, sail]),
+                hull("Bomb Ketch", 2000, 1350, 3.1, 6, &[grape, broadside, sail]),
                 hull(
                     "Man-of-War",
                     3500,
@@ -1163,6 +1166,81 @@ impl Default for Tuning {
                         gun("Beacon Gun", 45, 11.0, 28, 12.0, Hits::ShipsOnly),
                     ),
                 ),
+                // 값싼 포를 모은 포와, 섬의 포를 다시 조합하는 포입니다.
+                made(160, gun("Twin Falconets", 20, 5.0, 20, 16.0, both)),
+                made(500, gun("Organ Gun", 42, 5.5, 20, 16.0, both)),
+                made(1700, gun("Basilisk", 140, 8.0, 30, 14.0, both)),
+                made(
+                    2700,
+                    with(
+                        Shot::Scatter { radius: 2.4 },
+                        gun("Congreve Battery", 130, 11.0, 45, 16.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(3200, gun("Royal Cannon", 260, 9.0, 34, 13.0, both)),
+                made(
+                    2100,
+                    with(
+                        Shot::Lookout { radius: 13.0 },
+                        gun("Lighthouse Battery", 100, 12.0, 28, 12.0, Hits::ShipsOnly),
+                    ),
+                ),
+                // 종류가 다른 무기 둘을 조합하는 무기입니다.
+                made(
+                    950,
+                    with(
+                        Shot::Fire {
+                            damage_per_sec: 10,
+                            secs: 5,
+                        },
+                        gun("Carcass", 45, 9.0, 55, 8.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    550,
+                    with(
+                        Shot::Scatter { radius: 1.2 },
+                        gun("Blunderbuss", 14, 3.5, 8, 18.0, both),
+                    ),
+                ),
+                made(
+                    950,
+                    with(
+                        Shot::Breach {
+                            structure_percent: 300,
+                        },
+                        gun("Stone Mortar", 40, 10.0, 55, 8.0, both),
+                    ),
+                ),
+                made(
+                    800,
+                    with(
+                        Shot::Scatter { radius: 2.0 },
+                        gun("Hail Shot", 55, 6.0, 34, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                // 준 피해의 일부만큼 쏜 배를 수리하는 포입니다.
+                sold(
+                    450,
+                    with(
+                        Shot::Leech { percent: 20 },
+                        gun("Grapnel Gun", 24, 4.5, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    1100,
+                    with(
+                        Shot::Leech { percent: 25 },
+                        gun("Boarding Gun", 55, 5.0, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    2500,
+                    with(
+                        Shot::Leech { percent: 30 },
+                        gun("Corsair Battery", 120, 5.5, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
             ],
             recipes: vec![
                 recipe([0, 0], 5, 150),
@@ -1188,6 +1266,18 @@ impl Default for Tuning {
                 recipe([32, 32], 33, 200),
                 recipe([33, 33], 34, 300),
                 recipe([35, 2], 36, 200),
+                recipe([15, 15], 37, 40),
+                recipe([37, 37], 38, 180),
+                recipe([18, 18], 39, 300),
+                recipe([23, 23], 40, 300),
+                recipe([20, 20], 41, 400),
+                recipe([36, 36], 42, 300),
+                recipe([4, 9], 43, 200),
+                recipe([1, 3], 44, 150),
+                recipe([4, 17], 45, 200),
+                recipe([32, 3], 46, 150),
+                recipe([47, 47], 48, 200),
+                recipe([48, 48], 49, 300),
             ],
             supplies: vec![
                 supply("Repair Kit", 80, SupplyEffect::Repair { hp: 200 }),
@@ -1277,7 +1367,9 @@ impl Default for Tuning {
                 weapons: [15, 0, 1, 3, 16].map(WeaponId).to_vec(),
                 gear: vec![GearId(0), GearId(1)],
                 supplies: supplies.clone(),
-                recipes: [0, 1, 2, 6, 7, 10, 14, 15].map(RecipeId).to_vec(),
+                recipes: [0, 1, 2, 6, 7, 10, 14, 15, 23, 24, 30]
+                    .map(RecipeId)
+                    .to_vec(),
                 hulls: true,
                 hire: false,
             },
@@ -1395,7 +1487,7 @@ impl Default for Tuning {
                         // 건물을 부수는 포를 팝니다.
                         stock: Stock {
                             weapons: vec![WeaponId(17)],
-                            recipes: [16, 17].map(RecipeId).to_vec(),
+                            recipes: [16, 17, 31].map(RecipeId).to_vec(),
                             hire: true,
                             ..Stock::default()
                         },
@@ -1406,7 +1498,7 @@ impl Default for Tuning {
                         // 튕기는 포를 팝니다.
                         stock: Stock {
                             weapons: vec![WeaponId(32)],
-                            recipes: [20, 21].map(RecipeId).to_vec(),
+                            recipes: [20, 21, 32].map(RecipeId).to_vec(),
                             hire: true,
                             ..Stock::default()
                         },
@@ -1416,7 +1508,9 @@ impl Default for Tuning {
                         pos: Vec2::new(48.0, 36.0),
                         stock: Stock {
                             weapons: [2, 4, 9, 10, 11, 18].map(WeaponId).to_vec(),
-                            recipes: [3, 4, 5, 8, 9, 11, 12, 13, 18, 19].map(RecipeId).to_vec(),
+                            recipes: [3, 4, 5, 8, 9, 11, 12, 13, 18, 19, 25, 26, 27, 29]
+                                .map(RecipeId)
+                                .to_vec(),
                             ..Stock::default()
                         },
                     },
@@ -1424,10 +1518,10 @@ impl Default for Tuning {
                         name: "Rigging Isle",
                         pos: Vec2::new(48.0, 28.0),
                         stock: Stock {
-                            weapons: vec![WeaponId(35)],
+                            weapons: vec![WeaponId(35), WeaponId(47)],
                             gear: vec![GearId(2), GearId(3)],
                             supplies: supplies.clone(),
-                            recipes: vec![RecipeId(22)],
+                            recipes: [22, 28, 33, 34].map(RecipeId).to_vec(),
                             ..Stock::default()
                         },
                     },

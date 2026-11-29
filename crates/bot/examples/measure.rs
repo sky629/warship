@@ -3,7 +3,8 @@
 //! 실행: `cargo run -p warship_bot --example measure`
 //! 대전에서는 건물이 파괴된 시각, 정해진 시각마다의 레벨과 골드, 대전이 끝난 시각, 배 한 척이 1분에 번 골드를 출력합니다.
 //! 교역에서는 교역마다 배 한 척이 1분에 남긴 이익을 출력합니다. 두 값을 비교해서 교역의 보상을 정합니다.
-//! 마지막으로 같은 값의 선체 가운데 첫째만 쓰는 진영과 둘째만 쓰는 진영의 대전을 돌려서, 선체 계열끼리의 균형을 잽니다.
+//! 마지막으로 봇이 계획을 세우는 Tick만 조금씩 바꾼 대전을 여러 판 돌립니다. 한 진영만 같은 값의 다른 선체를 쓰는 대전으로
+//! 같은 값의 선체끼리의 균형을 재고, 두 진영이 같은 선체를 쓰는 대전으로 진영의 자리에 따른 차이를 잽니다.
 //! 규칙에 무작위가 없으므로 같은 수치에서는 항상 같은 결과가 나옵니다.
 
 use std::collections::BTreeMap;
@@ -22,6 +23,10 @@ const LIMIT_MINUTES: u64 = 90;
 const REPORT_MINUTES: u64 = 5;
 /// 교역선 한 척이 교역만 하는 시간(분)입니다.
 const TRADE_MINUTES: u64 = 10;
+/// 진영의 자리에 따른 차이를 재는 대전의 판 수입니다.
+const SIDE_MATCHES: u64 = 40;
+/// 같은 값의 선체 한 쌍의 균형을 재는 대전의 판 수입니다.
+const HULL_MATCHES: u64 = 40;
 
 fn clock(tick: u64, tick_hz: u32) -> String {
     let secs = tick / u64::from(tick_hz);
@@ -33,7 +38,7 @@ fn team_name(team: Team) -> &'static str {
 }
 
 fn main() {
-    let (outcome, tick, per_ship) = battle([None, None], true);
+    let (outcome, tick, per_ship) = battle([None, None], 0, true);
     let tick_hz = Tuning::default().tick_hz;
     println!("{}  end: {outcome:?}", clock(tick, tick_hz));
     println!("a fighting ship earns {per_ship:.0} gold a minute (income and bounties)");
@@ -43,34 +48,71 @@ fn main() {
         trade_run(TradeId(trade as u16));
     }
 
-    // 진영마다 같은 값의 선체 가운데 몇째를 쓰는지입니다. 자리를 바꾼 대전도 돌려서 진영의 차이를 뺍니다.
-    for lines in [[0, 0], [0, 1], [1, 0], [1, 1]] {
-        let (outcome, tick, _) = battle(lines.map(Some), false);
+    // 한 진영만 봇이 고른 선체를 같은 값의 다른 선체로 바꿉니다. 자리를 바꾼 대전도 돌려서 진영의 차이를 뺍니다.
+    let tuning = Tuning::default();
+    let fighters = || (0..tuning.hulls.len()).filter(|index| !tuning.hulls[*index].trader);
+    for hull in fighters() {
+        let price = tuning.hulls[hull].price;
+        let Some(first) = fighters().find(|other| tuning.hulls[*other].price == price) else {
+            continue;
+        };
+        if first == hull {
+            continue;
+        }
+        let mut won = 0;
+        for stagger in 0..HULL_MATCHES / 2 {
+            for team in Team::ALL {
+                let mut hulls = [None, None];
+                hulls[team.index()] = Some(HullId(hull as u16));
+                let (outcome, _, _) = battle(hulls, stagger, false);
+                if outcome == Some(warship_rules::Outcome::Victory(team)) {
+                    won += 1;
+                }
+            }
+        }
         println!(
-            "hull lines red {} blue {}: {outcome:?} at {}",
-            lines[0],
-            lines[1],
-            clock(tick, tick_hz)
+            "hull {} against {}: won {won} of {HULL_MATCHES}",
+            tuning.hulls[hull].name, tuning.hulls[first].name
         );
+    }
+
+    let mut wins = [0u32; 2];
+    let mut minutes = 0;
+    for stagger in 0..SIDE_MATCHES {
+        let (outcome, tick, _) = battle([None, None], stagger, false);
+        if let Some(warship_rules::Outcome::Victory(team)) = outcome {
+            wins[team.index()] += 1;
+        }
+        minutes += tick / (60 * u64::from(tick_hz));
+    }
+    println!(
+        "sides over {SIDE_MATCHES} matches: red {} blue {}, {} minutes a match",
+        wins[0],
+        wins[1],
+        minutes / SIDE_MATCHES
+    );
+}
+
+/// 봇이 고른 선체가 `hull`과 같은 값이면 `hull`로 바꿉니다.
+fn swapped(tuning: &Tuning, command: Command, hull: Option<HullId>) -> Command {
+    match (command, hull) {
+        (Command::ChangeHull(chosen), Some(hull))
+            if tuning.hull(chosen).price == tuning.hull(hull).price =>
+        {
+            Command::ChangeHull(hull)
+        }
+        _ => command,
     }
 }
 
-/// 봇이 고른 선체를, 그 값의 전투용 선체 가운데 `line`째 선체로 바꿉니다. 그 값의 선체가 `line`개보다 적으면 마지막 선체입니다.
-fn on_line(tuning: &Tuning, command: Command, line: Option<usize>) -> Command {
-    let (Command::ChangeHull(hull), Some(line)) = (command, line) else {
-        return command;
-    };
-    let price = tuning.hull(hull).price;
-    let same: Vec<usize> = (0..tuning.hulls.len())
-        .filter(|index| !tuning.hulls[*index].trader && tuning.hulls[*index].price == price)
-        .collect();
-    let index = same[line.min(same.len() - 1)];
-    Command::ChangeHull(HullId(index as u16))
-}
-
 /// 봇끼리 5대5 대전을 한 판 돌리고, 결과와 끝난 Tick과 배 한 척이 1분에 번 골드를 돌려줍니다.
-/// `lines`는 진영마다 쓰는 선체 계열이고, 없으면 봇이 고른 선체를 그대로 씁니다. `verbose`이면 진행을 출력합니다.
-fn battle(lines: [Option<usize>; 2], verbose: bool) -> (Option<warship_rules::Outcome>, u64, f32) {
+/// `hulls`는 진영마다 봇이 고른 같은 값의 선체 대신 쓰는 선체이고, 없으면 봇이 고른 선체를 그대로 씁니다. `verbose`이면 진행을 출력합니다.
+/// `stagger`가 0이 아니면 봇마다 계획을 세우는 Tick이 다릅니다. 두 진영의 같은 자리의 봇은 같은 Tick에 계획을 세웁니다.
+fn battle(
+    hulls: [Option<HullId>; 2],
+    stagger: u64,
+    verbose: bool,
+) -> (Option<warship_rules::Outcome>, u64, f32) {
     let tuning = Tuning::default();
     let tick_hz = tuning.tick_hz;
     let mut sim = Sim::new(tuning);
@@ -86,16 +128,18 @@ fn battle(lines: [Option<usize>; 2], verbose: bool) -> (Option<warship_rules::Ou
 
     while sim.outcome().is_none() && sim.tick() < LIMIT_MINUTES * per_minute {
         let mut inputs = PlayerInputs::new();
-        if sim.tick().is_multiple_of(THINK_TICKS) {
-            for &id in &ships {
+        for (index, &id) in ships.iter().enumerate() {
+            let pair = index as u64 / 2;
+            let shift = stagger % THINK_TICKS * (pair + 1) + stagger / THINK_TICKS * pair * pair;
+            if (sim.tick() + shift).is_multiple_of(THINK_TICKS) {
                 let plan = plan(&sim, id);
                 seq += 1;
                 let destination = plan.destination.and_then(|p| Waypoint::new(p.x, p.y));
                 inputs.insert(id, PlayerInput { seq, destination });
-                let line = sim.ship(id).and_then(|ship| lines[ship.team.index()]);
+                let hull = sim.ship(id).and_then(|ship| hulls[ship.team.index()]);
                 for command in plan.commands {
                     seq += 1;
-                    let command = on_line(sim.tuning(), command, line);
+                    let command = swapped(sim.tuning(), command, hull);
                     sim.command(id, seq, command);
                 }
             }

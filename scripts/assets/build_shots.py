@@ -138,6 +138,13 @@ def rock(r, band=True):
     return parts
 
 
+def grapnel(prongs, size=1.0):
+    """앞쪽에 발이 `prongs`개 달린 갈고리와, 뒤로 끌리는 줄입니다."""
+    parts = [tube("iron", -0.2 * size, 0.03 * size, 0.18 * size, 0.03 * size), tube("wood", -0.6 * size, 0.012, -0.2 * size, 0.012)]
+    parts.append(fins("team", 0.02 * size, 0.2 * size, 0.2 * size, prongs))
+    return parts
+
+
 # 무기의 이름과 모형을 이루는 도형들입니다.
 SHOTS = {
     # 기본 포의 둥근 포탄입니다.
@@ -219,6 +226,27 @@ SHOTS = {
     # 빛을 내며 날아가는 신호탄입니다.
     "Signal Gun": [ball("glow", 0.1), tube("team", -0.3, 0.0, -0.02, 0.09)],
     "Beacon Gun": [ball("glow", 0.13), tube("team", -0.42, 0.0, -0.02, 0.12), tube("brass", -0.03, 0.135, 0.03, 0.135)],
+    "Lighthouse Battery": [ball("glow", 0.17), tube("team", -0.55, 0.0, -0.02, 0.16), tube("brass", -0.03, 0.175, 0.03, 0.175), fins("brass", -0.3, -0.1, 0.2)],
+    # 작은 포탄 두 발과 네 발입니다.
+    "Twin Falconets": [ball("team", 0.09, at=(0.0, 0.0, z)) for z in (0.11, -0.11)],
+    "Organ Gun": [ball("team", 0.09, at=(0.0, y, z)) for y in (0.1, -0.1) for z in (0.1, -0.1)],
+    # 띠를 두른 큰 포탄 두 발과, 띠를 두 줄 두른 가장 큰 포탄입니다.
+    "Basilisk": [ball("team", 0.16, at=(0.0, 0.0, z)) for z in (0.18, -0.18)] + [tube("iron", -0.02, 0.163, 0.02, 0.163, at=(0.0, z)) for z in (0.18, -0.18)],
+    "Royal Cannon": [ball("team", 0.24), tube("brass", -0.11, 0.215, -0.07, 0.23), tube("brass", 0.07, 0.23, 0.11, 0.215)],
+    # 로켓 세 발입니다.
+    "Congreve Battery": [part for z in (0.18, 0.0, -0.18) for part in (tube("team", -0.22, 0.055, 0.18, 0.055, at=(0.0, z)), tube("brass", 0.18, 0.055, 0.34, 0.0, at=(0.0, z)), tube("ember", -0.44, 0.0, -0.22, 0.05, at=(0.0, z)))],
+    # 구멍에서 불꽃이 나오는 소이탄입니다.
+    "Carcass": [ball("iron", 0.17)] + [ball("ember", 0.06, at=at) for at in ((0.0, 0.16, 0.0), (0.0, -0.05, 0.16), (0.0, -0.05, -0.16))] + [tube("team", -0.4, 0.0, -0.1, 0.12)],
+    # 넓게 퍼지는 작은 알입니다.
+    "Blunderbuss": [ball("team", 0.06, at=at) for at in ((0.08, 0.0, 0.0), (-0.05, 0.08, 0.0), (-0.05, -0.05, 0.07), (-0.05, -0.05, -0.07))],
+    # 심지가 달린 큰 돌입니다.
+    "Stone Mortar": rock(0.18) + [tube("wood", -0.02, 0.03, 0.02, 0.03, at=(0.2, 0.0))],
+    # 납작한 알의 묶음입니다.
+    "Hail Shot": [ball("team", 0.1, at=at, stretch=1.4) for at in ((0.12, 0.0, 0.0), (-0.1, 0.0, 0.13), (-0.1, 0.0, -0.13))],
+    # 줄을 끌며 날아가는 갈고리입니다. 갈고리의 발이 많을수록 값이 높은 포의 것입니다.
+    "Grapnel Gun": grapnel(2),
+    "Boarding Gun": grapnel(3),
+    "Corsair Battery": grapnel(4, 1.25),
 }
 
 

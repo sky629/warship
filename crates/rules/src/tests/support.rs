@@ -39,6 +39,8 @@ pub(crate) const BREACH_GUN: WeaponId = WeaponId(7);
 pub(crate) const SKIP_GUN: WeaponId = WeaponId(8);
 /// 이 포를 단 배는 6타일 안의 은신한 배를 봅니다.
 pub(crate) const LOOKOUT_GUN: WeaponId = WeaponId(9);
+/// 쏜 배의 HP를 피해의 50%만큼 채우는 포입니다.
+pub(crate) const LEECH_GUN: WeaponId = WeaponId(10);
 pub(crate) const TWIN_GUNS: RecipeId = RecipeId(0);
 pub(crate) const PLANKING: GearId = GearId(0);
 pub(crate) const SAILS: GearId = GearId(1);
@@ -364,6 +366,10 @@ fn open_sea_tuning() -> Tuning {
             WeaponSpec {
                 shot: Shot::Lookout { radius: 6.0 },
                 ..gun("lookout gun", 5.0, Hits::ShipsAndStructures)
+            },
+            WeaponSpec {
+                shot: Shot::Leech { percent: 50 },
+                ..gun("leech gun", 5.0, Hits::ShipsAndStructures)
             },
         ],
         skills: vec![
