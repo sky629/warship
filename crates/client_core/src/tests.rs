@@ -629,7 +629,7 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
         gear: Vec::new(),
         supplies: Vec::new(),
         recipes: Vec::new(),
-        hulls: false,
+        hulls: Vec::new(),
         hire: false,
     };
     welcome.shops = vec![
@@ -639,11 +639,12 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
             gear: vec![0],
             supplies: vec![0],
             recipes: vec![0],
-            hulls: true,
+            hulls: vec![0],
             ..nothing.clone()
         },
         WireShop {
             name: "north port".to_string(),
+            hulls: vec![1],
             hire: true,
             ..nothing.clone()
         },
@@ -682,8 +683,14 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
     );
     assert_eq!(
         seen(1),
+        [row("small", "HP 1000, 속도 4, 칸 2개", 0)],
+        "the shipyard lists the hulls that the home shop offers"
+    );
+    assert_eq!(seen(2), [row("salt", "south port까지, 보상 90g", 60)]);
+    assert_eq!(
+        seen(3),
         [
-            row("small", "HP 1000, 속도 4, 칸 2개", 0),
+            row("용병 고용: 북쪽 라인", "creep 2척", 220),
             row(
                 "big",
                 "HP 2000, 속도 3.5, 칸 4개, 교역선, 받는 피해 -15%",
@@ -691,8 +698,6 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
             ),
         ]
     );
-    assert_eq!(seen(2), [row("salt", "south port까지, 보상 90g", 60)]);
-    assert_eq!(seen(3), [row("용병 고용: 북쪽 라인", "creep 2척", 220)]);
 
     // 줄마다 명령과 드는 골드가 있습니다. 선체는 돌려받는 값이 있어서 드는 골드를 적지 않습니다.
     let orders: Vec<WireCommand> = tabs
@@ -709,9 +714,9 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
             WireCommand::BuySupply { supply: 0 },
             WireCommand::Combine { recipe: 0 },
             WireCommand::ChangeHull { hull: 0 },
-            WireCommand::ChangeHull { hull: 1 },
             WireCommand::Contract { trade: 0 },
             WireCommand::Hire { lane: 0 },
+            WireCommand::ChangeHull { hull: 1 },
         ]
     );
     let costs: Vec<Option<u32>> = tabs
@@ -728,9 +733,9 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
             Some(80),
             Some(350),
             None,
-            None,
             Some(60),
-            Some(220)
+            Some(220),
+            None
         ]
     );
     // 무기와 조합의 줄은 무기의 수치를, 선체의 줄은 스킬을 설명합니다. 조합의 줄은 지금 필요한 골드도 적습니다.
@@ -762,9 +767,9 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
             "icons/supplies/kit.png",
             "icons/weapons/twin.png",
             "icons/hulls/small.png",
-            "icons/hulls/big.png",
             "icons/trades/salt.png",
             "icons/hire/creep.png",
+            "icons/hulls/big.png",
         ]
     );
 }

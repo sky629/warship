@@ -300,7 +300,7 @@ fn open_sea_tuning() -> Tuning {
         gear: [PLANKING, SAILS, CREW, PLATING].to_vec(),
         supplies: [KIT, SPARE_SAILS, SANDBAGS].to_vec(),
         recipes: vec![TWIN_GUNS],
-        hulls: true,
+        hulls: vec![HullId(0), BIG_HULL],
         hire: true,
     };
     Tuning {

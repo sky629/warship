@@ -125,8 +125,8 @@ pub struct WireShop {
     pub gear: Vec<u16>,
     pub supplies: Vec<u16>,
     pub recipes: Vec<u16>,
-    /// 선체를 바꾸어 주는지입니다.
-    pub hulls: bool,
+    /// 이 상점에서 바꾸어 주는 선체입니다. `Welcome::hulls`의 자리입니다.
+    pub hulls: Vec<u16>,
     /// 용병을 고용해 주는지입니다.
     pub hire: bool,
 }
@@ -139,7 +139,7 @@ impl WireShop {
             gear: stock.gear.iter().map(|id| id.0).collect(),
             supplies: stock.supplies.iter().map(|id| id.0).collect(),
             recipes: stock.recipes.iter().map(|id| id.0).collect(),
-            hulls: stock.hulls,
+            hulls: stock.hulls.iter().map(|id| id.0).collect(),
             hire: stock.hire,
         }
     }

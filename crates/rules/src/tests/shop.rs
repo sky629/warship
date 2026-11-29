@@ -196,3 +196,30 @@ fn a_ship_at_its_base_is_repaired_every_second_up_to_its_hull_hp_but_not_at_a_ha
     s.run_ticks(20);
     assert_eq!(s.ship(docked).hp, 1000);
 }
+
+#[test]
+fn a_hull_is_changed_only_at_a_shop_that_offers_it() {
+    // 큰 선체를 (30, 10)의 교역항만 바꾸어 줍니다.
+    let mut s = Scenario::with_tuning(|tuning| {
+        tuning.home_stock.hulls.retain(|hull| *hull != BIG_HULL);
+        tuning.map.ports[0].stock.hulls.push(BIG_HULL);
+    });
+    s.structure_at(StructureKind::Harbor, Team::RED, 10.0, 10.0);
+    let ship = s.ship_at(Team::RED, 13.0, 10.0);
+    s.set_gold(ship, 1000);
+
+    assert_eq!(
+        s.command(ship, Command::ChangeHull(BIG_HULL)),
+        Some(Refusal::NotSoldHere)
+    );
+
+    s.sail_to(ship, 28.0, 10.0);
+    s.run_ticks(100);
+    assert_eq!(s.command(ship, Command::ChangeHull(BIG_HULL)), None);
+    assert_eq!(s.ship(ship).hull, BIG_HULL);
+    assert_eq!(
+        s.command(ship, Command::ChangeHull(HullId(0))),
+        Some(Refusal::NotSoldHere),
+        "the port does not offer the small hull"
+    );
+}

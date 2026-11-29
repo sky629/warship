@@ -92,8 +92,8 @@ pub struct Stock {
     pub supplies: Vec<SupplyId>,
     /// 이 상점에서 하는 조합입니다.
     pub recipes: Vec<RecipeId>,
-    /// 선체를 바꾸어 주는지입니다.
-    pub hulls: bool,
+    /// 이 상점에서 바꾸어 주는 선체입니다.
+    pub hulls: Vec<HullId>,
     /// 용병을 고용해 주는지입니다.
     pub hire: bool,
 }
@@ -601,13 +601,30 @@ impl Tuning {
                 && stock
                     .recipes
                     .iter()
-                    .all(|id| usize::from(id.0) < self.recipes.len());
+                    .all(|id| usize::from(id.0) < self.recipes.len())
+                && stock
+                    .hulls
+                    .iter()
+                    .all(|id| usize::from(id.0) < self.hulls.len());
             if !known {
                 return Err(
-                    "a shop sells buyable weapons, gear, supplies and recipes of the tables"
+                    "a shop sells buyable weapons, gear, supplies, recipes and hulls of the tables"
                         .to_string(),
                 );
             }
+        }
+        // 처음의 선체가 아닌 선체는 어느 상점에서든 바꿀 수 있어야 합니다.
+        let stocks = || {
+            self.map
+                .ports
+                .iter()
+                .map(|port| &port.stock)
+                .chain([&self.home_stock])
+        };
+        let unsold = (1..self.hulls.len())
+            .find(|index| !stocks().any(|stock| stock.hulls.contains(&HullId(*index as u16))));
+        if let Some(index) = unsold {
+            return Err(format!("hull {}: no shop sells it", self.hulls[index].name));
         }
         for trade in &self.trades {
             let on_map = trade.ports.iter().all(|port| *port < self.map.ports.len());
@@ -948,7 +965,7 @@ impl Default for Tuning {
             }
         }
         let supplies = vec![SupplyId(0), SupplyId(1), SupplyId(2)];
-        Tuning {
+        let mut tuning = Tuning {
             tick_hz: 20,
             team_size: 5,
             ship: ShipTuning {
@@ -1846,7 +1863,8 @@ impl Default for Tuning {
                 recipes: [0, 1, 2, 6, 7, 10, 14, 15, 23, 24, 30, 36, 39, 42]
                     .map(RecipeId)
                     .to_vec(),
-                hulls: true,
+                // 본진과 항구는 6000골드까지의 선체와 교역선을 바꾸어 줍니다. 더 비싼 선체는 교역 구역의 가운데 교역항 두 곳에서 바꿉니다.
+                hulls: Vec::new(),
                 hire: false,
             },
             hire: HireSpec {
@@ -2040,6 +2058,53 @@ impl Default for Tuning {
                     })
                     .collect(),
             },
+        };
+        // 선체를 파는 곳입니다. 본진과 항구는 6000골드까지의 선체와 교역선을, 북쪽 가운데의 교역항은 해군의 큰 선체를,
+        // 남쪽 가운데의 교역항은 해적과 특수한 큰 선체를 바꾸어 줍니다. 두 교역항은 두 진영의 본진에서 같은 거리에 있습니다.
+        let navy = [
+            "Weather Ship",
+            "Galleon",
+            "Bulwark",
+            "Bomb Ketch",
+            "Commodore",
+            "Turtle Ship",
+            "Thunderer",
+            "Man-of-War",
+            "Ironclad",
+            "Guardian",
+            "Sovereign",
+            "Ship of the Line",
+            "Flagship",
+            "Sea Sovereign",
+        ];
+        let corsair = [
+            "Shadow",
+            "Netter",
+            "Privateer",
+            "Longship",
+            "Razee",
+            "Phantom",
+            "Tempest",
+            "Great Corsair",
+            "Abyss",
+            "Corsair King",
+        ];
+        let ids = |keep: &dyn Fn(&HullSpec) -> bool| -> Vec<HullId> {
+            let hulls = tuning.hulls.iter().enumerate();
+            let kept = hulls.filter(|(_, hull)| keep(hull));
+            kept.map(|(index, _)| HullId(index as u16)).collect()
+        };
+        let (home, navy, corsair) = (
+            ids(&|hull| hull.trader || hull.price <= 6000),
+            ids(&|hull| navy.contains(&hull.name)),
+            ids(&|hull| corsair.contains(&hull.name)),
+        );
+        tuning.home_stock.hulls = home;
+        for (name, hulls) in [("Gull Rock", navy), ("Pearl Shoal", corsair)] {
+            if let Some(port) = tuning.map.ports.iter_mut().find(|port| port.name == name) {
+                port.stock.hulls = hulls;
+            }
         }
+        tuning
     }
 }

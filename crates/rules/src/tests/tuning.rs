@@ -1,6 +1,6 @@
 //! 기본 수치가 검사를 통과하는지와, 규칙의 전제를 어기는 수치가 거절되는지 확인합니다.
 
-use crate::ids::{GearId, SkillId, WeaponId};
+use crate::ids::{GearId, HullId, SkillId, WeaponId};
 use crate::math::Vec2;
 use crate::sim::Sim;
 use crate::tuning::{GearEffect, Shot, SkillEffect, SupplyEffect, Tuning};
@@ -29,7 +29,7 @@ fn a_new_ship_carries_the_start_weapons() {
 
 #[test]
 fn tunings_that_break_the_rules_are_refused() {
-    let broken: [fn(&mut Tuning); 55] = [
+    let broken: [fn(&mut Tuning); 57] = [
         |t| t.tick_hz = 0,
         |t| t.team_size = 0,
         |t| t.weapons[0].cooldown_ticks = 0,
@@ -92,6 +92,9 @@ fn tunings_that_break_the_rules_are_refused() {
         |t| t.hire.creep = 9,
         |t| t.hire.count = 0,
         |t| t.hire.price = 0,
+        // 없는 선체를 바꾸어 주는 상점, 어느 상점도 바꾸어 주지 않는 선체입니다.
+        |t| t.home_stock.hulls.push(HullId(99)),
+        |t| t.home_stock.hulls.retain(|hull| *hull != HullId(2)),
         // 조합으로만 얻는 무기를 파는 상점, 없는 장비를 파는 상점입니다.
         |t| t.home_stock.weapons.push(WeaponId(5)),
         |t| t.map.ports[2].stock.gear.push(GearId(9)),

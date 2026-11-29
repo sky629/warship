@@ -15,7 +15,7 @@ pub(crate) enum Ware {
     Gear(GearId),
     Supply(SupplyId),
     Recipe(RecipeId),
-    Hull,
+    Hull(HullId),
     Hire,
 }
 
@@ -26,7 +26,7 @@ impl Stock {
             Ware::Gear(id) => self.gear.contains(&id),
             Ware::Supply(id) => self.supplies.contains(&id),
             Ware::Recipe(id) => self.recipes.contains(&id),
-            Ware::Hull => self.hulls,
+            Ware::Hull(id) => self.hulls.contains(&id),
             Ware::Hire => self.hire,
         }
     }
@@ -350,9 +350,9 @@ pub(crate) fn change_hull(
     id: ShipId,
     hull: HullId,
 ) -> Result<(), Refusal> {
-    let ship = buyer(world, tuning, id, Ware::Hull)?;
     let new = tuning.hulls.get(usize::from(hull.0));
     let new = new.ok_or(Refusal::UnknownItem)?;
+    let ship = buyer(world, tuning, id, Ware::Hull(hull))?;
     if hull == ship.hull {
         return Err(Refusal::SameHull);
     }

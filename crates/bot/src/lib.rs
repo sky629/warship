@@ -250,38 +250,48 @@ fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<Wish
         });
     }
     // 지금 선체보다 비싼 전투용 선체 가운데 가장 싼 값의 선체로 바꿉니다. 그 값의 선체가 여럿이면 진영 안의 순서에 따라 다른 것을 골라서, 두 진영이 같은 구성이 됩니다.
-    if !stock.hulls {
-        return None;
-    }
-    let fits =
-        |spec: &&HullSpec| !spec.trader && spec.price > hull.price && spec.mounts >= hull.mounts;
-    let price = tuning
-        .hulls
-        .iter()
+    // 선체마다 그 선체를 바꾸어 주는 상점입니다. 자기 진영의 상점이 먼저입니다.
+    let seller = |index: usize| {
+        let sells =
+            |(_, stock): &&(Option<Vec2>, &Stock)| stock.hulls.contains(&HullId(index as u16));
+        shops.iter().find(sells).map(|(port, _)| *port)
+    };
+    let fits = |index: &usize| {
+        let spec = &tuning.hulls[*index];
+        !spec.trader && spec.price > hull.price && spec.mounts >= hull.mounts
+    };
+    let sold: Vec<(usize, Option<Vec2>)> = (0..tuning.hulls.len())
         .filter(fits)
-        .map(|spec| spec.price)
-        .min()?;
-    let choices: Vec<usize> = (0..tuning.hulls.len())
-        .filter(|index| fits(&&tuning.hulls[*index]) && tuning.hulls[*index].price == price)
+        .filter_map(|index| Some((index, seller(index)?)))
         .collect();
-    let index = choices[rank % choices.len()];
+    let price = sold
+        .iter()
+        .map(|(index, _)| tuning.hulls[*index].price)
+        .min()?;
+    let choices: Vec<(usize, Option<Vec2>)> = sold
+        .into_iter()
+        .filter(|(index, _)| tuning.hulls[*index].price == price)
+        .collect();
+    let (index, port) = choices[rank % choices.len()];
     let (next, spec) = (HullId(index as u16), &tuning.hulls[index]);
     let refund = u64::from(hull.price) * u64::from(tuning.shop.refund_percent) / 100;
     let cost = spec.price.saturating_sub(refund as u32);
     Some(Wish {
         command: Command::ChangeHull(next),
         cost,
-        port: None,
+        port,
     })
 }
 
 /// 교역을 맡은 봇이 처음의 선체에서 사려는 가장 싼 교역선입니다. 처음의 선체가 아니거나 교역선이 없으면 없습니다.
 fn charter(ship: &Ship, tuning: &Tuning) -> Option<Wish> {
     let hull = tuning.hull(ship.hull);
-    if hull.price > 0 || !tuning.home_stock.hulls || tuning.trades.is_empty() {
+    if hull.price > 0 || tuning.trades.is_empty() {
         return None;
     }
-    let traders = (0..tuning.hulls.len()).filter(|index| tuning.hulls[*index].trader);
+    let at_home = |index: &usize| tuning.home_stock.hulls.contains(&HullId(*index as u16));
+    let traders =
+        (0..tuning.hulls.len()).filter(|index| tuning.hulls[*index].trader && at_home(index));
     let index = traders.min_by_key(|index| tuning.hulls[*index].price)?;
     Some(Wish {
         command: Command::ChangeHull(HullId(index as u16)),
@@ -356,7 +366,9 @@ fn next_hull(ship: &Ship, tuning: &Tuning, until: u32) -> Option<Command> {
     let hull = tuning.hull(ship.hull);
     let refund = u64::from(hull.price) * u64::from(tuning.shop.refund_percent) / 100;
     let funds = ship.gold + refund as u32;
-    let hulls = || (0..tuning.hulls.len()).map(|index| (index, &tuning.hulls[index]));
+    // 본진에서 바꾸어 주는 선체입니다.
+    let home = tuning.home_stock.hulls.iter().map(|id| usize::from(id.0));
+    let hulls = || home.clone().map(|index| (index, &tuning.hulls[index]));
     let roomy = |spec: &HullSpec| spec.mounts >= hull.mounts;
     // 값이 `until` 이상인 전투용 선체 가운데 가장 싼 것입니다.
     let fighter = hulls()

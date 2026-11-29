@@ -219,8 +219,11 @@ pub fn shop_tabs(welcome: &Welcome, held: &[Option<WireItem>]) -> Vec<ShopTab> {
         }
         rows
     };
-    let hulls = || {
-        let hulls = welcome.hulls.iter().enumerate();
+    let hulls = |shop: &WireShop| {
+        let hulls = shop.hulls.iter().filter_map(|index| {
+            let hull = welcome.hulls.get(usize::from(*index))?;
+            Some((usize::from(*index), hull))
+        });
         let rows = hulls.map(|(index, hull)| {
             let traits = match hull.traits.as_str() {
                 "" => String::new(),
@@ -276,15 +279,11 @@ pub fn shop_tabs(welcome: &Welcome, held: &[Option<WireItem>]) -> Vec<ShopTab> {
         // 첫 번째 상점은 자기 진영의 본진과 항구입니다. 파는 것이 많아서 탭을 나눕니다.
         if index == 0 {
             tabs.push(tab("무기고", goods(shop)));
-            if shop.hulls {
-                tabs.push(tab("조선소", hulls()));
-            }
+            tabs.push(tab("조선소", hulls(shop)));
             tabs.push(tab("교역", trades()));
         } else {
             let mut rows = goods(shop);
-            if shop.hulls {
-                rows.extend(hulls());
-            }
+            rows.extend(hulls(shop));
             tabs.push(tab(ko(&shop.name), rows));
         }
     }
