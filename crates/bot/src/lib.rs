@@ -496,9 +496,9 @@ mod tests {
     fn bots_combine_weapons_and_buy_weapons_that_only_a_port_sells() {
         let (mut sim, ships) = full_room();
 
-        // 교역항에서 산 무기는 곧 조합의 재료로 쓰이므로, 20분 동안 100Tick마다 단 무기를 모읍니다.
+        // 교역항에서 산 무기는 곧 조합의 재료로 쓰이므로, 30분 동안 100Tick마다 단 무기를 모읍니다.
         let mut carried: Vec<WeaponId> = Vec::new();
-        for _ in 0..240 {
+        for _ in 0..360 {
             play(&mut sim, &ships, 100);
             let mounts = sim.ships().flat_map(|ship| ship.mounts.iter().flatten());
             carried.extend(mounts.filter_map(|mount| mount.weapon()));

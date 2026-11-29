@@ -140,7 +140,15 @@ fn battle(
                 for command in plan.commands {
                     seq += 1;
                     let command = swapped(sim.tuning(), command, hull);
+                    let gold = |sim: &Sim| sim.ship(id).map_or(0, |ship| ship.gold);
+                    let before = gold(&sim);
                     sim.command(id, seq, command);
+                    // 계약의 값은 보상으로 돌아오므로, 번 골드에서 뺍니다.
+                    if matches!(command, Command::Contract(_)) {
+                        let paid = before.saturating_sub(gold(&sim));
+                        let earned = earned.entry(id).or_default();
+                        *earned = earned.saturating_sub(paid);
+                    }
                 }
             }
         }
@@ -182,13 +190,25 @@ fn battle(
         println!("ships sunk {deaths} times: {kills} by a ship, {assists} assists");
     }
     let minutes = sim.tick() as f32 / per_minute as f32;
-    let total: u32 = earned.values().sum();
-    let per_ship = total as f32 / ships.len().max(1) as f32 / minutes;
+    // 교역을 맡은 봇은 진영의 다섯 번째 배입니다. 싸우는 배의 수입에서 뺍니다.
+    let (traders, fighters): (Vec<_>, Vec<_>) =
+        ships.iter().enumerate().partition(|(i, _)| *i >= 8);
+    let mean = |ids: &[(usize, &ShipId)]| {
+        let total: u32 = ids.iter().map(|(_, id)| earned[*id]).sum();
+        total as f32 / ids.len().max(1) as f32 / minutes
+    };
+    if verbose {
+        println!(
+            "a trading bot earns {:.0} gold a minute (rewards less contracts, then as a fighter)",
+            mean(&traders)
+        );
+    }
+    let per_ship = mean(&fighters);
     (sim.outcome(), sim.tick(), per_ship)
 }
 
 /// 교역선 한 척이 `trade`만 되풀이하는 방을 돌리고, 1분에 남긴 이익(보상에서 계약의 값을 뺀 것)을 출력합니다.
-/// 배는 골드가 모이면 가장 싼 교역선으로 바꾸고, 계약을 사서 교역항에 갔다가 본진으로 돌아옵니다. 적의 배는 없고 NPC 배는 있습니다.
+/// 배는 골드가 모이면 가장 싼 교역선으로 바꾸고, 빈 칸마다 계약을 사서 교역항에 갔다가 본진으로 돌아옵니다. 적의 배는 없고 NPC 배는 있습니다.
 fn trade_run(trade: TradeId) {
     let tuning = Tuning::default();
     let per_minute = 60 * u64::from(tuning.tick_hz);
@@ -201,7 +221,7 @@ fn trade_run(trade: TradeId) {
     let mut sim = Sim::new(tuning);
     let Ok(id) = sim.join() else { return };
     let base = sim.tuning().map.base_of(Team::RED);
-    let (mut seq, mut trips, mut sunk, mut first) = (0, 0u32, 0u32, None);
+    let (mut seq, mut trips, mut loads, mut sunk, mut first) = (0, 0u32, 0u32, 0u32, None);
     let mut afloat = true;
     while sim.tick() < TRADE_MINUTES * per_minute {
         let Some(ship) = sim.ship(id) else { return };
@@ -215,14 +235,21 @@ fn trade_run(trade: TradeId) {
             sunk += 1;
         }
         afloat = ship.is_afloat();
+        // 빈 칸마다 계약을 하나씩 삽니다. 살 수 있는 동안에는 본진을 떠나지 않습니다.
+        let mounts = sim.tuning().hull(ship.hull).mounts;
+        let free = mounts.saturating_sub(ship.mounts.iter().flatten().count());
+        let carried = ship.mounts.iter().flatten();
+        let carried = carried.filter(|mount| matches!(mount.item, Item::Cargo(_)));
+        let carried = carried.count() as u32;
+        let more = free > 0 && !cargo && ship.gold >= spec.price && sim.at_dock(id);
         let command = if ship.hull != trader {
             Some(Command::ChangeHull(trader))
-        } else if !contract && !cargo {
+        } else if more {
             Some(Command::Contract(trade))
         } else {
             None
         };
-        let destination = if contract { Some(port) } else { base };
+        let destination = if contract && !more { Some(port) } else { base };
         let mut inputs = PlayerInputs::new();
         if sim.tick().is_multiple_of(THINK_TICKS) {
             seq += 1;
@@ -241,15 +268,16 @@ fn trade_run(trade: TradeId) {
             });
         if unloaded {
             trips += 1;
+            loads += carried;
             first.get_or_insert(sim.tick());
         }
     }
-    let profit = trips * (spec.reward - spec.price);
+    let profit = loads * (spec.reward - spec.price);
     let first = first.map_or("never".to_string(), |tick| {
         clock(tick, sim.tuning().tick_hz)
     });
     println!(
-        "trade {:<7} {trips} trips in {TRADE_MINUTES} minutes, first delivery at {first}, sunk {sunk} times: {} gold a minute",
+        "trade {:<7} {trips} trips ({loads} loads) in {TRADE_MINUTES} minutes, first delivery at {first}, sunk {sunk} times: {} gold a minute",
         spec.name,
         profit as f32 / TRADE_MINUTES as f32,
     );
