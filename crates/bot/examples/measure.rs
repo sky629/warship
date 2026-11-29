@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use warship_bot::{TRADE_UNTIL, plan_with};
+use warship_bot::{Habits, TRADE_UNTIL, plan_with};
 use warship_rules::{
     Command, HullId, Item, PlayerInput, PlayerInputs, ShipId, Sim, StructureId, StructureKind,
     Team, TradeId, Tuning, Waypoint,
@@ -130,19 +130,6 @@ fn trade_matches() {
     }
 }
 
-/// 봇이 고른 전투용 선체가 `hull`과 같은 값이면 `hull`로 바꿉니다. 교역하는 봇이 고른 교역선은 그대로 둡니다.
-fn swapped(tuning: &Tuning, command: Command, hull: Option<HullId>) -> Command {
-    match (command, hull) {
-        (Command::ChangeHull(chosen), Some(hull))
-            if !tuning.hull(chosen).trader
-                && tuning.hull(chosen).price == tuning.hull(hull).price =>
-        {
-            Command::ChangeHull(hull)
-        }
-        _ => command,
-    }
-}
-
 /// 봇끼리 5대5 대전을 한 판 돌리고, 결과와 끝난 Tick과 배 한 척이 1분에 번 골드를 돌려줍니다.
 /// `hulls`는 진영마다 봇이 고른 같은 값의 선체 대신 쓰는 선체이고, 없으면 봇이 고른 선체를 그대로 씁니다. `verbose`이면 진행을 출력합니다.
 /// `stagger`가 0이 아니면 봇마다 계획을 세우는 Tick이 다릅니다. 두 진영의 같은 자리의 봇은 같은 Tick에 계획을 세웁니다.
@@ -181,14 +168,16 @@ fn battle_with(
             let shift = stagger % THINK_TICKS * (pair + 1) + stagger / THINK_TICKS * pair * pair;
             if (sim.tick() + shift).is_multiple_of(THINK_TICKS) {
                 let team = sim.ship(id).map_or(0, |ship| ship.team.index());
-                let plan = plan_with(&sim, id, until[team]);
+                let habits = Habits {
+                    trade_until: until[team],
+                    hull: hulls[team],
+                };
+                let plan = plan_with(&sim, id, habits);
                 seq += 1;
                 let destination = plan.destination.and_then(|p| Waypoint::new(p.x, p.y));
                 inputs.insert(id, PlayerInput { seq, destination });
-                let hull = sim.ship(id).and_then(|ship| hulls[ship.team.index()]);
                 for command in plan.commands {
                     seq += 1;
-                    let command = swapped(sim.tuning(), command, hull);
                     let gold = |sim: &Sim| sim.ship(id).map_or(0, |ship| ship.gold);
                     let before = gold(&sim);
                     sim.command(id, seq, command);

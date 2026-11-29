@@ -22,6 +22,8 @@ const RETREAT_PERCENT: u32 = 35;
 const REJOIN_PERCENT: u32 = 90;
 /// HP가 이 백분율보다 적으면 수리 스킬을 씁니다.
 const REPAIR_PERCENT: u32 = 60;
+/// HP가 이 백분율보다 적고 적이 가까이에 있으면 자폭 스킬을 씁니다.
+const SCUTTLE_PERCENT: u32 = 15;
 /// 칸이 이 수 이상인 선체에서 칸 하나를 수리하는 소모품에 씁니다.
 const KIT_MOUNTS: usize = 4;
 /// 라인의 입구에서 남북으로 이 거리 안에 있는 건물을 그 라인의 건물로 봅니다.
@@ -40,13 +42,31 @@ pub struct Plan {
     pub commands: Vec<Command>,
 }
 
-/// `id` 배의 계획입니다. 방에 없는 배의 계획은 비어 있습니다.
-pub fn plan(sim: &Sim, id: ShipId) -> Plan {
-    plan_with(sim, id, Some(TRADE_UNTIL))
+/// 봇의 행동을 정하는 값입니다. 기본값이 서버의 봇의 행동이고, 측정 도구가 다른 값으로 행동을 비교합니다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Habits {
+    /// 교역을 맡은 봇은 값이 이 값 이상인 전투용 선체를 살 수 있을 때까지 교역합니다. 없으면 교역하지 않습니다.
+    pub trade_until: Option<u32>,
+    /// 다음에 살 값의 선체 가운데 이 선체가 있으면 이 선체를 고릅니다. 없으면 진영 안의 순서에 따라 고릅니다.
+    pub hull: Option<HullId>,
 }
 
-/// `id` 배의 계획입니다. 교역을 맡은 봇은 값이 `trade_until` 이상인 전투용 선체를 살 수 있을 때까지 교역하고, `trade_until`이 없으면 교역하지 않습니다.
-pub fn plan_with(sim: &Sim, id: ShipId, trade_until: Option<u32>) -> Plan {
+impl Default for Habits {
+    fn default() -> Habits {
+        Habits {
+            trade_until: Some(TRADE_UNTIL),
+            hull: None,
+        }
+    }
+}
+
+/// `id` 배의 계획입니다. 방에 없는 배의 계획은 비어 있습니다.
+pub fn plan(sim: &Sim, id: ShipId) -> Plan {
+    plan_with(sim, id, Habits::default())
+}
+
+/// 행동을 `habits`로 정한 `id` 배의 계획입니다.
+pub fn plan_with(sim: &Sim, id: ShipId, habits: Habits) -> Plan {
     let Some(ship) = sim.ship(id) else {
         return Plan::default();
     };
@@ -77,14 +97,14 @@ pub fn plan_with(sim: &Sim, id: ShipId, trade_until: Option<u32>) -> Plan {
     let below = |percent: u32| ship.hp * 100 < max_hp * percent;
     let hurt = below(RETREAT_PERCENT) || (sim.at_dock(id) && below(REJOIN_PERCENT));
     let rank = rank_in_team(sim, ship);
-    let until = trade_until.filter(|_| rank == TRADER_RANK);
+    let until = habits.trade_until.filter(|_| rank == TRADER_RANK);
     let trades = until.is_some();
     let errand = until.and_then(|until| errand(sim, ship, until));
     if let Some(command) = errand.and_then(|errand| errand.command) {
         commands.push(command);
     }
     let charter = trades.then(|| charter(ship, tuning)).flatten();
-    let wish = charter.or_else(|| wish(ship, tuning, rank, sim.at_home(id)));
+    let wish = charter.or_else(|| wish(ship, tuning, rank, sim.at_home(id), habits.hull));
     // 교역선은 교역에 쓰는 것만 삽니다.
     let wish = wish.filter(|_| errand.is_none());
     let purchase = wish.filter(|wish| ship.gold >= wish.cost);
@@ -108,8 +128,10 @@ pub fn plan_with(sim: &Sim, id: ShipId, trade_until: Option<u32>) -> Plan {
             | SkillEffect::Drain { radius, .. }
             | SkillEffect::Firestorm { radius, .. }
             | SkillEffect::Strike { radius, .. } => enemy_within(sim, ship, radius),
-            // 자폭은 물러날 만큼 HP가 적을 때 적이 가까이에 있으면 씁니다.
-            SkillEffect::Scuttle { radius, .. } => hurt && enemy_within(sim, ship, radius),
+            // 자폭하면 최근에 맞힌 적이 보상을 받습니다. 그래서 곧 가라앉을 만큼 HP가 적을 때에만 씁니다.
+            SkillEffect::Scuttle { radius, .. } => {
+                below(SCUTTLE_PERCENT) && enemy_within(sim, ship, radius)
+            }
             SkillEffect::Sprint { .. }
             | SkillEffect::Cloak { .. }
             | SkillEffect::Tailwind { .. } => hurt,
@@ -163,8 +185,14 @@ struct Wish {
 /// 2. 칸이 넷 이상인 선체에서 빈 칸이 하나 남았고 소모품이 없으면, 상점에 있을 때 수리하는 소모품을 삽니다.
 /// 3. 빈 칸이 있으면 아이템을 삽니다. 칸 셋마다 둘은 무기, 하나는 장비입니다.
 ///    단 무기와 조합할 짝이 모자라면 그 짝을 사고, 그런 무기가 없으면 진영 안의 순서와 이미 단 수에 따라 표를 돌아가며 고릅니다.
-/// 4. 더 비싼 전투용 선체로 바꿉니다.
-fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<Wish> {
+/// 4. 더 비싼 전투용 선체로 바꿉니다. 그 값의 선체 가운데 `favorite`이 있으면 그것을 고릅니다.
+fn wish(
+    ship: &Ship,
+    tuning: &Tuning,
+    rank: usize,
+    at_shop: bool,
+    favorite: Option<HullId>,
+) -> Option<Wish> {
     let hull = tuning.hull(ship.hull);
     let stock = &tuning.home_stock;
     // 자기 진영의 상점이 앞이고, 교역항이 그 뒤입니다.
@@ -272,7 +300,11 @@ fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<Wish
         .into_iter()
         .filter(|(index, _)| tuning.hulls[*index].price == price)
         .collect();
-    let (index, port) = choices[rank % choices.len()];
+    let favorite = |(index, _): &&(usize, Option<Vec2>)| Some(HullId(*index as u16)) == favorite;
+    let (index, port) = *choices
+        .iter()
+        .find(favorite)
+        .unwrap_or(&choices[rank % choices.len()]);
     let (next, spec) = (HullId(index as u16), &tuning.hulls[index]);
     let refund = u64::from(hull.price) * u64::from(tuning.shop.refund_percent) / 100;
     let cost = spec.price.saturating_sub(refund as u32);

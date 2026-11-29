@@ -986,7 +986,7 @@ impl Default for Tuning {
                 trader(hull("Lugger", 500, 220, 4.6, 4, &[sail])),
                 hull("Cutter", 1000, 450, 4.8, 3, &[sail, night]),
                 hull("Ketch", 1000, 440, 3.7, 3, &[patch, grape]),
-                hull("Fire Sloop", 1000, 380, 4.4, 3, &[sail, fire_ship]),
+                hull("Fire Sloop", 1000, 440, 4.4, 3, &[grape, sail, fire_ship]),
                 hull("Smack", 1000, 470, 3.9, 3, &[patch, hooks]),
                 hull("Brig", 2800, 650, 3.8, 4, &[patch, grape, sail]),
                 hull("Corvette", 2800, 600, 4.6, 4, &[grape, sail, chain, night]),
