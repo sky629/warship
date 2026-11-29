@@ -128,7 +128,11 @@ fn one_sunk_ship_pays_a_team_at_most_1500_gold() {
     assert!(!s.ship(victim).is_afloat());
     let paid: u32 = s.sim.ships().map(|ship| ship.gold).sum();
     assert_eq!(s.ship(killer).gold, 1200);
-    assert_eq!(paid, 1200 + 4 * (300 / 4), "each of the four helpers gets 75");
+    assert_eq!(
+        paid,
+        1200 + 4 * (300 / 4),
+        "each of the four helpers gets 75"
+    );
 }
 
 #[test]
