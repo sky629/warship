@@ -890,55 +890,56 @@ impl Default for Tuning {
             ship: ShipTuning {
                 start_weapons: vec![WeaponId(0)],
                 respawn_ticks: 200,
-                bounty: 200,
-                // 배 하나의 격침으로 한 진영이 받는 골드는 `bounty`와 `assist_bounty`의 합(250)을 넘지 않습니다.
-                assist_bounty: 50,
+                bounty: 1200,
+                // 배 하나의 격침으로 한 진영이 받는 골드는 `bounty`와 `assist_bounty`의 합(1500)을 넘지 않습니다.
+                assist_bounty: 300,
                 assist_ticks: 200,
                 length: 1.95,
             },
             // 값의 순서입니다. 같은 값의 선체는 서로 다른 역할을 합니다: 화력, 속도, 지원, 방어, 교역.
+            // 값의 단계는 1000, 2800, 6000, 13000, 18000, 30000입니다. 싸우는 배는 1분에 약 1400골드를 벌고, 한 판은 30분쯤 걸립니다.
             // 같은 값의 전투용 선체는 칸의 수가 같습니다. 칸이 하나 적은 선체는 봇끼리의 대전에서 양쪽 자리 모두 졌습니다.
             hulls: vec![
                 hull("Sloop", 0, 400, 4.0, 3, &[patch, grape, sail]),
                 HullSpec {
                     trader: true,
-                    ..hull("Lugger", 150, 220, 4.6, 4, &[sail])
+                    ..hull("Lugger", 500, 220, 4.6, 4, &[sail])
                 },
-                hull("Cutter", 250, 450, 4.8, 3, &[sail, night]),
-                hull("Ketch", 250, 440, 3.7, 3, &[patch, grape]),
-                hull("Brig", 500, 650, 3.8, 4, &[patch, grape, sail]),
-                hull("Corvette", 500, 600, 4.6, 4, &[grape, sail, chain, night]),
+                hull("Cutter", 1000, 450, 4.8, 3, &[sail, night]),
+                hull("Ketch", 1000, 440, 3.7, 3, &[patch, grape]),
+                hull("Brig", 2800, 650, 3.8, 4, &[patch, grape, sail]),
+                hull("Corvette", 2800, 600, 4.6, 4, &[grape, sail, chain, night]),
                 HullSpec {
                     repair_per_sec: 3,
-                    ..hull("Schooner", 500, 560, 4.1, 4, &[patch, rally, sail])
+                    ..hull("Schooner", 2800, 560, 4.1, 4, &[patch, rally, sail])
                 },
                 HullSpec {
                     armor_percent: 12,
-                    ..hull("Gunboat", 500, 570, 3.4, 4, &[patch, grape, iron])
+                    ..hull("Gunboat", 2800, 570, 3.4, 4, &[patch, grape, iron])
                 },
-                hull("Frigate", 1100, 950, 3.6, 5, &[patch, grape, broadside]),
+                hull("Frigate", 6000, 950, 3.6, 5, &[patch, grape, broadside]),
                 HullSpec {
                     repair_per_sec: 4,
-                    ..hull("Tender", 1100, 800, 3.7, 5, &[patch, rally, sail])
+                    ..hull("Tender", 6000, 800, 3.7, 5, &[patch, rally, sail])
                 },
-                hull("Xebec", 1100, 900, 4.4, 5, &[grape, sail, chain, night]),
+                hull("Xebec", 6000, 900, 4.4, 5, &[grape, sail, chain, night]),
                 HullSpec {
                     armor_percent: 12,
-                    ..hull("Ironside", 1100, 900, 3.3, 5, &[patch, iron, chain])
+                    ..hull("Ironside", 6000, 900, 3.3, 5, &[patch, iron, chain])
                 },
                 HullSpec {
                     trader: true,
-                    ..hull("Merchantman", 1500, 500, 4.2, 6, &[patch, sail])
+                    ..hull("Merchantman", 8000, 500, 4.2, 6, &[patch, sail])
                 },
-                hull("Galleon", 2000, 1500, 3.2, 6, &[patch, grape, iron]),
+                hull("Galleon", 13000, 1500, 3.2, 6, &[patch, grape, iron]),
                 HullSpec {
                     armor_percent: 15,
-                    ..hull("Bulwark", 2000, 1400, 2.9, 6, &[patch, iron, chain])
+                    ..hull("Bulwark", 13000, 1400, 2.9, 6, &[patch, iron, chain])
                 },
-                hull("Bomb Ketch", 2000, 1350, 3.1, 6, &[grape, broadside, sail]),
+                hull("Bomb Ketch", 13000, 1350, 3.1, 6, &[grape, broadside, sail]),
                 hull(
                     "Privateer",
-                    2000,
+                    13000,
                     1300,
                     4.0,
                     6,
@@ -946,15 +947,15 @@ impl Default for Tuning {
                 ),
                 HullSpec {
                     repair_per_sec: 6,
-                    ..hull("Commodore", 2000, 1250, 3.3, 6, &[patch, rally, iron])
+                    ..hull("Commodore", 13000, 1250, 3.3, 6, &[patch, rally, iron])
                 },
                 HullSpec {
                     trader: true,
-                    ..hull("East Indiaman", 3000, 1100, 3.8, 6, &[patch, sail, iron])
+                    ..hull("East Indiaman", 16000, 1100, 3.8, 6, &[patch, sail, iron])
                 },
                 hull(
                     "Man-of-War",
-                    3500,
+                    18000,
                     2300,
                     3.0,
                     6,
@@ -962,7 +963,7 @@ impl Default for Tuning {
                 ),
                 hull(
                     "Razee",
-                    3500,
+                    18000,
                     2000,
                     3.7,
                     6,
@@ -970,11 +971,11 @@ impl Default for Tuning {
                 ),
                 HullSpec {
                     armor_percent: 18,
-                    ..hull("Ironclad", 3500, 2100, 2.6, 6, &[patch, iron, chain])
+                    ..hull("Ironclad", 18000, 2100, 2.6, 6, &[patch, iron, chain])
                 },
                 hull(
                     "Ship of the Line",
-                    5000,
+                    30000,
                     3400,
                     2.8,
                     6,
@@ -982,11 +983,18 @@ impl Default for Tuning {
                 ),
                 HullSpec {
                     repair_per_sec: 10,
-                    ..hull("Flagship", 5000, 3000, 2.9, 6, &[patch, grape, iron, rally])
+                    ..hull(
+                        "Flagship",
+                        30000,
+                        3000,
+                        2.9,
+                        6,
+                        &[patch, grape, iron, rally],
+                    )
                 },
                 hull(
                     "Great Corsair",
-                    5000,
+                    30000,
                     2900,
                     3.6,
                     6,
@@ -994,35 +1002,35 @@ impl Default for Tuning {
                 ),
             ],
             weapons: vec![
-                sold(100, gun("Deck Gun", 20, 5.5, 30, 14.0, both)),
-                sold(150, gun("Swivel Gun", 4, 3.5, 3, 18.0, both)),
-                sold(300, gun("Long Nine", 30, 12.0, 25, 12.0, Hits::ShipsOnly)),
+                sold(290, gun("Deck Gun", 20, 5.5, 30, 14.0, both)),
+                sold(480, gun("Swivel Gun", 4, 3.5, 3, 18.0, both)),
+                sold(1150, gun("Long Nine", 30, 12.0, 25, 12.0, Hits::ShipsOnly)),
                 // 카로네이드는 가까운 적에게 산탄을 쏘고, 박격포는 느린 폭탄을 멀리 쏩니다.
                 sold(
-                    250,
+                    920,
                     with(
                         Shot::Scatter { radius: 1.5 },
                         gun("Carronade", 45, 3.5, 40, 14.0, both),
                     ),
                 ),
                 sold(
-                    400,
+                    1700,
                     with(
                         Shot::Bomb { radius: 2.0 },
                         gun("Mortar", 50, 9.0, 60, 7.0, both),
                     ),
                 ),
-                made(350, gun("Twin Deck Guns", 48, 5.5, 30, 14.0, both)),
-                made(500, gun("Chain Gun", 6, 4.0, 2, 18.0, both)),
+                made(1400, gun("Twin Deck Guns", 48, 5.5, 30, 14.0, both)),
+                made(2250, gun("Chain Gun", 6, 4.0, 2, 18.0, both)),
                 made(
-                    600,
+                    2800,
                     with(
                         Shot::Scatter { radius: 2.0 },
                         gun("Heavy Carronade", 80, 4.0, 36, 14.0, both),
                     ),
                 ),
                 made(
-                    1100,
+                    6100,
                     with(
                         Shot::Bomb { radius: 2.5 },
                         gun("Siege Mortar", 90, 11.0, 55, 8.0, both),
@@ -1030,7 +1038,7 @@ impl Default for Tuning {
                 ),
                 // 맞은 배에 불이 붙어서 5초 동안 피해를 더 줍니다. 조합의 번호가 바뀌지 않게 표의 끝에 둡니다.
                 sold(
-                    350,
+                    1400,
                     with(
                         Shot::Fire {
                             damage_per_sec: 6,
@@ -1040,16 +1048,16 @@ impl Default for Tuning {
                     ),
                 ),
                 // 섬의 무기 상점이 파는 큰 포와, 멀리 흩어지는 로켓입니다.
-                sold(550, gun("Culverin", 55, 8.0, 34, 13.0, both)),
+                sold(2500, gun("Culverin", 55, 8.0, 34, 13.0, both)),
                 sold(
-                    450,
+                    1950,
                     with(
                         Shot::Scatter { radius: 1.8 },
                         gun("Rocket Rack", 28, 9.0, 45, 16.0, Hits::ShipsOnly),
                     ),
                 ),
                 made(
-                    1000,
+                    5400,
                     with(
                         Shot::Fire {
                             damage_per_sec: 14,
@@ -1058,12 +1066,15 @@ impl Default for Tuning {
                         gun("Greek Fire", 30, 6.0, 45, 10.0, Hits::ShipsOnly),
                     ),
                 ),
-                made(900, gun("Long Twelve", 70, 13.0, 25, 12.0, Hits::ShipsOnly)),
-                made(1100, gun("Grand Battery", 110, 6.0, 30, 14.0, both)),
+                made(
+                    4700,
+                    gun("Long Twelve", 70, 13.0, 25, 12.0, Hits::ShipsOnly),
+                ),
+                made(6100, gun("Grand Battery", 110, 6.0, 30, 14.0, both)),
                 // 본진이 파는 값싼 포, 맞은 배를 느리게 하는 막대탄, 건물을 부수는 돌 포탄, 섬의 무기 상점이 파는 중간 값의 포입니다.
-                sold(60, gun("Falconet", 9, 5.0, 20, 16.0, both)),
+                sold(150, gun("Falconet", 9, 5.0, 20, 16.0, both)),
                 sold(
-                    300,
+                    1150,
                     with(
                         Shot::Snare {
                             percent: 20,
@@ -1073,7 +1084,7 @@ impl Default for Tuning {
                     ),
                 ),
                 sold(
-                    350,
+                    1400,
                     with(
                         Shot::Breach {
                             structure_percent: 250,
@@ -1081,37 +1092,37 @@ impl Default for Tuning {
                         gun("Perrier", 25, 6.0, 40, 12.0, both),
                     ),
                 ),
-                sold(700, gun("Saker", 60, 7.5, 30, 14.0, both)),
+                sold(3400, gun("Saker", 60, 7.5, 30, 14.0, both)),
                 // 조합한 무기 둘을 다시 조합하는 무기입니다.
-                made(1200, gun("Volley Gun", 11, 4.5, 2, 18.0, both)),
-                made(1400, gun("Demi-Cannon", 120, 8.5, 34, 13.0, both)),
+                made(6800, gun("Volley Gun", 11, 4.5, 2, 18.0, both)),
+                made(8200, gun("Demi-Cannon", 120, 8.5, 34, 13.0, both)),
                 made(
-                    2200,
+                    14700,
                     gun("Long Eighteen", 150, 14.0, 25, 12.0, Hits::ShipsOnly),
                 ),
                 made(
-                    1500,
+                    9000,
                     with(
                         Shot::Scatter { radius: 2.2 },
                         gun("Smasher", 170, 4.5, 36, 14.0, both),
                     ),
                 ),
                 made(
-                    1200,
+                    6800,
                     with(
                         Shot::Scatter { radius: 2.0 },
                         gun("Rocket Battery", 60, 10.0, 45, 16.0, Hits::ShipsOnly),
                     ),
                 ),
                 made(
-                    2500,
+                    17200,
                     with(
                         Shot::Bomb { radius: 3.0 },
                         gun("Great Bombard", 190, 12.0, 55, 8.0, both),
                     ),
                 ),
                 made(
-                    2300,
+                    15500,
                     with(
                         Shot::Fire {
                             damage_per_sec: 28,
@@ -1121,7 +1132,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    800,
+                    4050,
                     with(
                         Shot::Snare {
                             percent: 30,
@@ -1131,7 +1142,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    1900,
+                    12200,
                     with(
                         Shot::Snare {
                             percent: 40,
@@ -1141,7 +1152,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    900,
+                    4700,
                     with(
                         Shot::Breach {
                             structure_percent: 250,
@@ -1150,7 +1161,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    2100,
+                    13800,
                     with(
                         Shot::Breach {
                             structure_percent: 300,
@@ -1160,7 +1171,7 @@ impl Default for Tuning {
                 ),
                 // 종류가 다른 무기 둘을 조합하는 무기입니다.
                 made(
-                    600,
+                    2800,
                     with(
                         Shot::Fire {
                             damage_per_sec: 8,
@@ -1170,7 +1181,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    800,
+                    4050,
                     with(
                         Shot::Snare {
                             percent: 25,
@@ -1181,7 +1192,7 @@ impl Default for Tuning {
                 ),
                 // 맞은 뒤에 가까운 다른 적으로 튕기는 포입니다.
                 sold(
-                    400,
+                    1700,
                     with(
                         Shot::Skip {
                             jumps: 1,
@@ -1191,7 +1202,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    1000,
+                    5400,
                     with(
                         Shot::Skip {
                             jumps: 2,
@@ -1201,7 +1212,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    2300,
+                    15500,
                     with(
                         Shot::Skip {
                             jumps: 3,
@@ -1212,33 +1223,33 @@ impl Default for Tuning {
                 ),
                 // 이 포를 단 배는 가까이에 있는 은신한 배를 봅니다.
                 sold(
-                    400,
+                    1700,
                     with(
                         Shot::Lookout { radius: 7.0 },
                         gun("Signal Gun", 18, 6.5, 30, 14.0, both),
                     ),
                 ),
                 made(
-                    900,
+                    4700,
                     with(
                         Shot::Lookout { radius: 10.0 },
                         gun("Beacon Gun", 45, 11.0, 28, 12.0, Hits::ShipsOnly),
                     ),
                 ),
                 // 값싼 포를 모은 포와, 섬의 포를 다시 조합하는 포입니다.
-                made(160, gun("Twin Falconets", 20, 5.0, 20, 16.0, both)),
-                made(500, gun("Organ Gun", 42, 5.5, 20, 16.0, both)),
-                made(1700, gun("Basilisk", 140, 8.0, 30, 14.0, both)),
+                made(520, gun("Twin Falconets", 20, 5.0, 20, 16.0, both)),
+                made(2250, gun("Organ Gun", 42, 5.5, 20, 16.0, both)),
+                made(10600, gun("Basilisk", 140, 8.0, 30, 14.0, both)),
                 made(
-                    2700,
+                    19000,
                     with(
                         Shot::Scatter { radius: 2.4 },
                         gun("Congreve Battery", 130, 11.0, 45, 16.0, Hits::ShipsOnly),
                     ),
                 ),
-                made(3200, gun("Royal Cannon", 260, 9.0, 34, 13.0, both)),
+                made(23600, gun("Royal Cannon", 260, 9.0, 34, 13.0, both)),
                 made(
-                    2100,
+                    13800,
                     with(
                         Shot::Lookout { radius: 13.0 },
                         gun("Lighthouse Battery", 100, 12.0, 28, 12.0, Hits::ShipsOnly),
@@ -1246,7 +1257,7 @@ impl Default for Tuning {
                 ),
                 // 종류가 다른 무기 둘을 조합하는 무기입니다.
                 made(
-                    950,
+                    5000,
                     with(
                         Shot::Fire {
                             damage_per_sec: 10,
@@ -1256,14 +1267,14 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    550,
+                    2500,
                     with(
                         Shot::Scatter { radius: 1.2 },
                         gun("Blunderbuss", 14, 3.5, 8, 18.0, both),
                     ),
                 ),
                 made(
-                    950,
+                    5000,
                     with(
                         Shot::Breach {
                             structure_percent: 300,
@@ -1272,7 +1283,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    800,
+                    4050,
                     with(
                         Shot::Scatter { radius: 2.0 },
                         gun("Hail Shot", 55, 6.0, 34, 14.0, Hits::ShipsOnly),
@@ -1280,21 +1291,21 @@ impl Default for Tuning {
                 ),
                 // 준 피해의 일부만큼 쏜 배를 수리하는 포입니다.
                 sold(
-                    450,
+                    1950,
                     with(
                         Shot::Leech { percent: 20 },
                         gun("Grapnel Gun", 24, 4.5, 30, 14.0, Hits::ShipsOnly),
                     ),
                 ),
                 made(
-                    1100,
+                    6100,
                     with(
                         Shot::Leech { percent: 25 },
                         gun("Boarding Gun", 55, 5.0, 30, 14.0, Hits::ShipsOnly),
                     ),
                 ),
                 made(
-                    2500,
+                    17200,
                     with(
                         Shot::Leech { percent: 30 },
                         gun("Corsair Battery", 120, 5.5, 30, 14.0, Hits::ShipsOnly),
@@ -1302,7 +1313,7 @@ impl Default for Tuning {
                 ),
                 // 종류가 다른 무기 둘을 조합하는 무기입니다. 한 재료의 사거리나 재장전에 다른 재료의 공격 방식을 얹습니다.
                 made(
-                    1000,
+                    5400,
                     with(
                         Shot::Fire {
                             damage_per_sec: 12,
@@ -1311,9 +1322,9 @@ impl Default for Tuning {
                         gun("Fire Rockets", 35, 9.5, 45, 16.0, Hits::ShipsOnly),
                     ),
                 ),
-                made(300, gun("Pepperbox", 6, 4.5, 3, 18.0, both)),
+                made(1150, gun("Pepperbox", 6, 4.5, 3, 18.0, both)),
                 made(
-                    900,
+                    4700,
                     with(
                         Shot::Skip {
                             jumps: 1,
@@ -1323,7 +1334,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    650,
+                    3100,
                     with(
                         Shot::Fire {
                             damage_per_sec: 4,
@@ -1333,7 +1344,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    600,
+                    2800,
                     with(
                         Shot::Snare {
                             percent: 15,
@@ -1343,23 +1354,23 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    1100,
+                    6100,
                     with(
                         Shot::Bomb { radius: 2.5 },
                         gun("Rocket Mortar", 85, 11.0, 50, 12.0, both),
                     ),
                 ),
-                made(1500, gun("Demi-Culverin", 125, 8.0, 30, 14.0, both)),
-                made(200, gun("Minion", 30, 5.5, 26, 14.0, both)),
+                made(9000, gun("Demi-Culverin", 125, 8.0, 30, 14.0, both)),
+                made(690, gun("Minion", 30, 5.5, 26, 14.0, both)),
                 made(
-                    900,
+                    4700,
                     with(
                         Shot::Leech { percent: 25 },
                         gun("Boarding Carronade", 60, 3.5, 36, 14.0, Hits::ShipsOnly),
                     ),
                 ),
                 made(
-                    1200,
+                    6800,
                     with(
                         Shot::Snare {
                             percent: 30,
@@ -1369,7 +1380,7 @@ impl Default for Tuning {
                     ),
                 ),
                 made(
-                    1100,
+                    6100,
                     with(
                         Shot::Breach {
                             structure_percent: 250,
@@ -1379,58 +1390,58 @@ impl Default for Tuning {
                 ),
             ],
             recipes: vec![
-                recipe([0, 0], 5, 150),
-                recipe([1, 1], 6, 200),
-                recipe([3, 0], 7, 250),
-                recipe([4, 2], 8, 400),
-                recipe([9, 9], 12, 300),
-                recipe([2, 2], 13, 300),
-                recipe([5, 5], 14, 400),
-                recipe([6, 6], 19, 200),
-                recipe([10, 10], 20, 300),
-                recipe([13, 13], 21, 400),
-                recipe([7, 7], 22, 300),
-                recipe([11, 11], 23, 300),
-                recipe([8, 8], 24, 300),
-                recipe([12, 12], 25, 300),
-                recipe([16, 16], 26, 200),
-                recipe([26, 26], 27, 300),
-                recipe([17, 17], 28, 200),
-                recipe([28, 28], 29, 300),
-                recipe([0, 9], 30, 150),
-                recipe([2, 16], 31, 200),
-                recipe([32, 32], 33, 200),
-                recipe([33, 33], 34, 300),
-                recipe([35, 2], 36, 200),
-                recipe([15, 15], 37, 40),
-                recipe([37, 37], 38, 180),
-                recipe([18, 18], 39, 300),
-                recipe([23, 23], 40, 300),
-                recipe([20, 20], 41, 400),
-                recipe([36, 36], 42, 300),
-                recipe([4, 9], 43, 200),
-                recipe([1, 3], 44, 150),
-                recipe([4, 17], 45, 200),
-                recipe([32, 3], 46, 150),
-                recipe([47, 47], 48, 200),
-                recipe([48, 48], 49, 300),
-                recipe([11, 9], 50, 200),
-                recipe([1, 15], 51, 90),
-                recipe([2, 32], 52, 200),
-                recipe([1, 9], 53, 150),
-                recipe([1, 16], 54, 150),
-                recipe([4, 11], 55, 250),
-                recipe([10, 18], 56, 250),
-                recipe([0, 15], 57, 40),
-                recipe([47, 3], 58, 200),
-                recipe([18, 16], 59, 200),
-                recipe([10, 17], 60, 200),
+                recipe([0, 0], 5, 820),
+                recipe([1, 1], 6, 1290),
+                recipe([3, 0], 7, 1590),
+                recipe([4, 2], 8, 3250),
+                recipe([9, 9], 12, 2600),
+                recipe([2, 2], 13, 2400),
+                recipe([5, 5], 14, 3300),
+                recipe([6, 6], 19, 2300),
+                recipe([10, 10], 20, 3200),
+                recipe([13, 13], 21, 5300),
+                recipe([7, 7], 22, 3400),
+                recipe([11, 11], 23, 2900),
+                recipe([8, 8], 24, 5000),
+                recipe([12, 12], 25, 4700),
+                recipe([16, 16], 26, 1750),
+                recipe([26, 26], 27, 4100),
+                recipe([17, 17], 28, 1900),
+                recipe([28, 28], 29, 4400),
+                recipe([0, 9], 30, 1110),
+                recipe([2, 16], 31, 1750),
+                recipe([32, 32], 33, 2000),
+                recipe([33, 33], 34, 4700),
+                recipe([35, 2], 36, 1850),
+                recipe([15, 15], 37, 220),
+                recipe([37, 37], 38, 1210),
+                recipe([18, 18], 39, 3800),
+                recipe([23, 23], 40, 5400),
+                recipe([20, 20], 41, 7200),
+                recipe([36, 36], 42, 4400),
+                recipe([4, 9], 43, 1900),
+                recipe([1, 3], 44, 1100),
+                recipe([4, 17], 45, 1900),
+                recipe([32, 3], 46, 1430),
+                recipe([47, 47], 48, 2200),
+                recipe([48, 48], 49, 5000),
+                recipe([11, 9], 50, 2050),
+                recipe([1, 15], 51, 520),
+                recipe([2, 32], 52, 1850),
+                recipe([1, 9], 53, 1220),
+                recipe([1, 16], 54, 1170),
+                recipe([4, 11], 55, 2450),
+                recipe([10, 18], 56, 3100),
+                recipe([0, 15], 57, 250),
+                recipe([47, 3], 58, 1830),
+                recipe([18, 16], 59, 2250),
+                recipe([10, 17], 60, 2200),
             ],
             supplies: vec![
-                supply("Repair Kit", 80, SupplyEffect::Repair { hp: 200 }),
+                supply("Repair Kit", 220, SupplyEffect::Repair { hp: 200 }),
                 supply(
                     "Spare Canvas",
-                    60,
+                    150,
                     SupplyEffect::Sprint {
                         percent: 30,
                         ticks: 100,
@@ -1438,7 +1449,7 @@ impl Default for Tuning {
                 ),
                 supply(
                     "Sandbags",
-                    70,
+                    180,
                     SupplyEffect::Brace {
                         percent: 30,
                         ticks: 120,
@@ -1449,20 +1460,20 @@ impl Default for Tuning {
                 // 가장 싼 교역선 한 척이 한 바퀴에 걸리는 시간은 가까운 교역항 약 20초, 가운데 교역항 약 28초, 먼 교역항 약 36초입니다.
                 // 한 바퀴의 이익을 그 시간으로 나눈 값은 먼 교역일수록 큽니다. 먼 교역항은 적의 본진 쪽에 있습니다.
                 // 가까운 교역항, 가운데 교역항, 적의 본진 쪽의 먼 교역항의 순서입니다. 북쪽 구역과 남쪽 구역에 하나씩 있습니다.
-                trade("Timber", 60, 78, [4, 6]),
-                trade("Salt", 60, 78, [7, 9]),
-                trade("Spice", 200, 233, [5, 5]),
-                trade("Silk", 200, 233, [8, 8]),
-                trade("Ivory", 400, 450, [6, 4]),
-                trade("Jade", 400, 450, [9, 7]),
+                trade("Timber", 360, 470, [4, 6]),
+                trade("Salt", 360, 470, [7, 9]),
+                trade("Spice", 1200, 1400, [5, 5]),
+                trade("Silk", 1200, 1400, [8, 8]),
+                trade("Ivory", 2400, 2700, [6, 4]),
+                trade("Jade", 2400, 2700, [9, 7]),
             ],
             gear: vec![
-                gear("Oak Planking", 200, GearEffect::Planking { max_hp: 250 }),
-                gear("Extra Sails", 250, GearEffect::Sails { speed_percent: 12 }),
-                gear("Shipwrights", 300, GearEffect::Crew { repair_per_sec: 6 }),
+                gear("Oak Planking", 700, GearEffect::Planking { max_hp: 250 }),
+                gear("Extra Sails", 900, GearEffect::Sails { speed_percent: 12 }),
+                gear("Shipwrights", 1100, GearEffect::Crew { repair_per_sec: 6 }),
                 gear(
                     "Copper Sheathing",
-                    350,
+                    1400,
                     GearEffect::Plating { armor_percent: 12 },
                 ),
             ],
@@ -1524,7 +1535,7 @@ impl Default for Tuning {
                 hire: false,
             },
             hire: HireSpec {
-                price: 220,
+                price: 1300,
                 creep: 1,
                 count: 2,
             },
@@ -1535,7 +1546,7 @@ impl Default for Tuning {
                 supply_cooldown_ticks: 600,
             },
             growth: GrowthTuning {
-                level_xp: vec![100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200],
+                level_xp: vec![600, 1500, 2700, 4200, 6000, 8400, 11400, 15000, 19200],
                 share_range: 10.0,
             },
             structures: StructureTable {
@@ -1543,13 +1554,13 @@ impl Default for Tuning {
                     max_hp: 2000,
                     vision: 9.0,
                     weapon: Some(gun("Tower Battery", 30, 8.0, 30, 14.0, Hits::ShipsOnly)),
-                    bounty: 300,
+                    bounty: 1800,
                 },
                 harbor: StructureSpec {
                     max_hp: 7000,
                     vision: 9.0,
                     weapon: None,
-                    bounty: 500,
+                    bounty: 3000,
                 },
                 base: StructureSpec {
                     max_hp: 12000,
@@ -1565,7 +1576,7 @@ impl Default for Tuning {
                     speed: 2.5,
                     vision: 7.0,
                     weapon: gun("Cutter Gun", 6, 4.0, 20, 14.0, both),
-                    bounty: 20,
+                    bounty: 120,
                 },
                 CreepSpec {
                     name: "Brig",
@@ -1573,7 +1584,7 @@ impl Default for Tuning {
                     speed: 2.0,
                     vision: 8.0,
                     weapon: gun("Brig Gun", 16, 5.5, 30, 14.0, both),
-                    bounty: 50,
+                    bounty: 300,
                 },
                 // 자리를 지키는 중립 몬스터입니다. 일정에 없으므로 항구에서 나오지 않습니다.
                 CreepSpec {
@@ -1582,7 +1593,7 @@ impl Default for Tuning {
                     speed: 1.0,
                     vision: 6.0,
                     weapon: gun("Raider Gun", 22, 4.5, 24, 14.0, both),
-                    bounty: 150,
+                    bounty: 900,
                 },
             ],
             waves: vec![
@@ -1601,7 +1612,7 @@ impl Default for Tuning {
                     gap_ticks: 0,
                 },
             ],
-            economy: EconomyTuning { income_per_sec: 2 },
+            economy: EconomyTuning { income_per_sec: 12 },
             map: MapSpec {
                 width: 96.0,
                 height: 100.0,

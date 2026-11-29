@@ -409,7 +409,7 @@ fn a_snapshot_carries_own_creeps_and_own_gold_but_not_the_far_enemys() {
     let mut red = bench.join("test");
     let _blue = bench.join("test");
 
-    // 기본 수치에서 NPC 배는 40번째 Tick부터 나오고, 60번째 Tick까지 3초의 수입(6골드)이 들어옵니다.
+    // 기본 수치에서 NPC 배는 40번째 Tick부터 나오고, 60번째 Tick까지 3초의 수입(36골드)이 들어옵니다.
     bench.run_ticks(60);
     let snapshot = red.last_snapshot();
 
@@ -423,7 +423,7 @@ fn a_snapshot_carries_own_creeps_and_own_gold_but_not_the_far_enemys() {
     assert_eq!(snapshot.structures.len(), 30, "structures of both teams");
     let own = snapshot.ships.iter().map(|ship| ship.own.as_ref());
     let golds: Vec<Option<u32>> = own.map(|own| own.map(|own| own.gold)).collect();
-    assert_eq!(golds, [Some(6)]);
+    assert_eq!(golds, [Some(36)]);
     assert_eq!(snapshot.outcome, None);
 }
 
@@ -458,8 +458,8 @@ fn a_command_is_handled_once_and_its_result_comes_back_in_the_snapshot() {
 fn a_ship_buys_a_weapon_at_its_base_once_it_has_the_gold() {
     let mut bench = Bench::new(Tuning::default());
     let mut kang = bench.join("test");
-    // 수입은 1초에 2골드이고, 0번 무기의 가격은 100입니다.
-    for _ in 0..50 {
+    // 수입은 1초에 12골드이고, 0번 무기의 가격은 290입니다. 25초의 수입은 300골드입니다.
+    for _ in 0..25 {
         kang.ping();
         bench.run_ticks(20);
     }
@@ -472,7 +472,7 @@ fn a_ship_buys_a_weapon_at_its_base_once_it_has_the_gold() {
     let gun = WireItem::Weapon(0);
     assert_eq!(items, [gun, gun], "the start weapon and the bought one");
     let own = ship.own.expect("my ship");
-    assert_eq!((own.gold, own.refusal), (0, None));
+    assert_eq!((own.gold, own.refusal), (10, None));
 }
 
 #[test]

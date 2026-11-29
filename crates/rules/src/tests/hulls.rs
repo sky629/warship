@@ -107,7 +107,7 @@ fn the_default_corvette_learns_and_casts_its_fourth_skill() {
     let corvette = HullId(corvette.expect("the default table has a Corvette") as u16);
     s.sim = crate::sim::Sim::new(tuning);
     let ship = s.sim.add_ship(Team::RED);
-    s.set_gold(ship, 600);
+    s.set_gold(ship, 3000);
     assert_eq!(s.command(ship, Command::ChangeHull(corvette)), None);
 
     assert_eq!(

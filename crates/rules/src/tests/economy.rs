@@ -110,7 +110,7 @@ fn ships_that_hurt_a_sunk_enemy_share_the_assist_gold_by_the_damage_they_dealt()
 }
 
 #[test]
-fn one_sunk_ship_pays_a_team_at_most_250_gold() {
+fn one_sunk_ship_pays_a_team_at_most_1500_gold() {
     let mut s = Scenario::with_tuning(|tuning| tuning.ship = crate::Tuning::default().ship);
     let killer = s.ship_at(Team::RED, 10.0, 10.0);
     let helpers = [12.0, 14.0, 16.0, 18.0].map(|y| s.ship_at(Team::RED, 30.0, y));
@@ -127,8 +127,8 @@ fn one_sunk_ship_pays_a_team_at_most_250_gold() {
 
     assert!(!s.ship(victim).is_afloat());
     let paid: u32 = s.sim.ships().map(|ship| ship.gold).sum();
-    assert_eq!(s.ship(killer).gold, 200);
-    assert_eq!(paid, 200 + 4 * (50 / 4), "each of the four helpers gets 12");
+    assert_eq!(s.ship(killer).gold, 1200);
+    assert_eq!(paid, 1200 + 4 * (300 / 4), "each of the four helpers gets 75");
 }
 
 #[test]
