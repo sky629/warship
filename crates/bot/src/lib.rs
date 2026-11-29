@@ -2,16 +2,18 @@
 //!
 //! 봇은 기억을 가지지 않습니다. `plan`은 지금의 방 상태만 보고 결정하므로, 같은 상태에서는 항상 같은 계획이 나옵니다.
 //!
-//! 봇이 하는 일은 네 가지입니다.
+//! 봇이 하는 일은 다음과 같습니다.
 //! - 스킬 포인트가 있으면 지금 선체의 스킬 가운데 단계가 가장 낮은 스킬에 넣습니다.
 //! - 사고 싶은 것(조합, 수리하는 소모품, 빈 칸에 달 무기나 장비, 다음 선체)의 값이 모이면 상점으로 가서 삽니다.
 //! - HP가 적으면 수리 스킬과 수리하는 소모품을 씁니다.
 //! - HP가 적으면 본진으로 돌아가서 수리를 받습니다.
 //! - 그 밖에는 맡은 라인에서 가장 앞선 아군 NPC 배와 함께 싸웁니다. 아군 NPC 배가 없으면 그 라인의 적 건물을 치러 갑니다.
+//! - 진영마다 한 척은 교역을 합니다. 처음의 선체에서 골드가 모이면 교역선으로 바꾸고, 계약을 사서 교역항에 갔다가 본진으로 돌아옵니다.
+//!   가장 비싼 전투용 선체의 값이 모이면 그 선체로 바꾸고, 그 뒤에는 다른 봇과 같이 싸웁니다.
 
 use warship_rules::{
     Command, GearId, HullId, HullSpec, Item, RecipeId, Ship, ShipId, Sim, SkillEffect, Stock,
-    StructureKind, SupplyEffect, SupplyId, Target, Team, Tuning, Vec2, WeaponId,
+    StructureKind, SupplyEffect, SupplyId, Target, Team, TradeId, Tuning, Vec2, WeaponId,
 };
 
 /// HP가 최대 HP의 이 백분율보다 적으면 본진으로 돌아갑니다.
@@ -24,6 +26,8 @@ const REPAIR_PERCENT: u32 = 60;
 const KIT_MOUNTS: usize = 4;
 /// 라인의 입구에서 남북으로 이 거리 안에 있는 건물을 그 라인의 건물로 봅니다.
 const LANE_WIDTH: f32 = 4.0;
+/// 진영 안의 순서가 이 값인 배가 교역을 합니다. 배가 다섯 척인 진영의 마지막 배입니다.
+const TRADER_RANK: usize = 4;
 
 /// 봇이 이번에 하려는 일입니다.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -64,7 +68,16 @@ pub fn plan(sim: &Sim, id: ShipId) -> Plan {
     let max_hp = ship.max_hp(tuning);
     let below = |percent: u32| ship.hp * 100 < max_hp * percent;
     let hurt = below(RETREAT_PERCENT) || (sim.at_dock(id) && below(REJOIN_PERCENT));
-    let wish = wish(ship, tuning, rank_in_team(sim, ship), sim.at_home(id));
+    let rank = rank_in_team(sim, ship);
+    let trades = rank == TRADER_RANK;
+    let errand = trades.then(|| errand(sim, ship)).flatten();
+    if let Some(command) = errand.and_then(|errand| errand.command) {
+        commands.push(command);
+    }
+    let charter = trades.then(|| charter(ship, tuning)).flatten();
+    let wish = charter.or_else(|| wish(ship, tuning, rank, sim.at_home(id)));
+    // 교역선은 교역에 쓰는 것만 삽니다.
+    let wish = wish.filter(|_| errand.is_none());
     let purchase = wish.filter(|wish| ship.gold >= wish.cost);
     // 사려는 것을 파는 상점에 와 있으면 삽니다.
     let here = purchase.is_some_and(|wish| match wish.port {
@@ -104,6 +117,8 @@ pub fn plan(sim: &Sim, id: ShipId) -> Plan {
     let dock = tuning.map.base_of(ship.team).filter(|_| hurt);
     let destination = if dock.is_some() {
         dock
+    } else if let Some(errand) = errand {
+        Some(errand.destination)
     } else if let Some(wish) = purchase {
         wish.port.or_else(|| nearest_shop(sim, ship))
     } else {
@@ -242,6 +257,101 @@ fn wish(ship: &Ship, tuning: &Tuning, rank: usize, at_shop: bool) -> Option<Wish
     })
 }
 
+/// 교역을 맡은 봇이 처음의 선체에서 사려는 가장 싼 교역선입니다. 처음의 선체가 아니거나 교역선이 없으면 없습니다.
+fn charter(ship: &Ship, tuning: &Tuning) -> Option<Wish> {
+    let hull = tuning.hull(ship.hull);
+    if hull.price > 0 || !tuning.home_stock.hulls || tuning.trades.is_empty() {
+        return None;
+    }
+    let traders = (0..tuning.hulls.len()).filter(|index| tuning.hulls[*index].trader);
+    let index = traders.min_by_key(|index| tuning.hulls[*index].price)?;
+    Some(Wish {
+        command: Command::ChangeHull(HullId(index as u16)),
+        cost: tuning.hulls[index].price,
+        port: None,
+    })
+}
+
+/// 교역선이 이번에 갈 자리와 본진에서 내릴 명령입니다.
+#[derive(Clone, Copy)]
+struct Errand {
+    destination: Vec2,
+    command: Option<Command>,
+}
+
+/// 교역선을 탄 봇의 할 일입니다. 교역선이 아니거나 본진이 없으면 없습니다.
+/// - 계약을 달고 있으면 그 교역의 교역항으로 갑니다. 본진을 떠나기 전에 빈 칸에 같은 계약을 살 수 있는 만큼 삽니다.
+/// - 화물만 달고 있으면 본진으로 돌아갑니다.
+/// - 아무것도 달고 있지 않으면 본진에서 선체를 바꾸거나 계약을 삽니다. 가장 비싼 전투용 선체의 값이 모였으면 그 선체로 바꾸고,
+///   더 비싼 교역선의 값과 그 칸을 가장 싼 계약으로 채울 값이 모였으면 그 교역선으로 바꿉니다.
+///   그 밖에는 한 번 다녀와서 남는 이익을 본진에서 교역항까지의 거리로 나눈 값이 가장 큰 교역의 계약을 삽니다.
+fn errand(sim: &Sim, ship: &Ship) -> Option<Errand> {
+    let tuning = sim.tuning();
+    let hull = tuning.hull(ship.hull);
+    let base = tuning.map.base_of(ship.team).filter(|_| hull.trader)?;
+    let port = |trade: TradeId| {
+        let spec = tuning.trade_of(trade)?;
+        let port = tuning.map.ports.get(spec.ports[ship.team.index()])?;
+        Some((spec, port.pos))
+    };
+    let items = || ship.mounts.iter().flatten().map(|mount| mount.item);
+    let free = hull.mounts.saturating_sub(items().count()) as u32;
+    let docked = sim.at_dock(ship.id);
+    let contract = items().find_map(|item| match item {
+        Item::Contract(trade) => Some(trade),
+        _ => None,
+    });
+    if let Some(trade) = contract {
+        let (spec, destination) = port(trade)?;
+        let more = docked && free > 0 && ship.gold >= spec.price;
+        return Some(Errand {
+            destination: if more { base } else { destination },
+            command: more.then_some(Command::Contract(trade)),
+        });
+    }
+    let cargo = items().any(|item| matches!(item, Item::Cargo(_)));
+    let command = if cargo || !docked {
+        None
+    } else {
+        next_hull(ship, tuning).or_else(|| {
+            let trades = (0..tuning.trades.len()).map(|index| TradeId(index as u16));
+            let worth = |trade: &TradeId| {
+                let (spec, pos) = port(*trade)?;
+                let count = free.min(ship.gold / spec.price.max(1));
+                let profit = spec.reward.saturating_sub(spec.price) * count;
+                (profit > 0).then(|| profit as f32 / pos.distance(base).max(1.0))
+            };
+            let best = trades
+                .filter_map(|trade| Some((trade, worth(&trade)?)))
+                .max_by(|a, b| a.1.total_cmp(&b.1));
+            best.map(|(trade, _)| Command::Contract(trade))
+        })
+    };
+    Some(Errand {
+        destination: base,
+        command,
+    })
+}
+
+/// 아무것도 달지 않은 교역선이 본진에서 바꿀 선체입니다. 바꿀 값이 모이지 않았으면 없습니다.
+fn next_hull(ship: &Ship, tuning: &Tuning) -> Option<Command> {
+    let hull = tuning.hull(ship.hull);
+    let refund = u64::from(hull.price) * u64::from(tuning.shop.refund_percent) / 100;
+    let funds = ship.gold + refund as u32;
+    let hulls = || (0..tuning.hulls.len()).map(|index| (index, &tuning.hulls[index]));
+    let roomy = |spec: &HullSpec| spec.mounts >= hull.mounts;
+    let fighter = hulls()
+        .filter(|(_, spec)| !spec.trader && roomy(spec))
+        .max_by_key(|(_, spec)| spec.price);
+    let cheapest = tuning.trades.iter().map(|trade| trade.price).min()?;
+    let trader = hulls()
+        .filter(|(_, spec)| spec.trader && roomy(spec) && spec.price > hull.price)
+        .min_by_key(|(_, spec)| spec.price)
+        .filter(|(_, spec)| funds >= spec.price + cheapest * spec.mounts as u32);
+    let next = fighter.filter(|(_, spec)| funds >= spec.price).or(trader);
+    next.map(|(index, _)| Command::ChangeHull(HullId(index as u16)))
+}
+
 /// 배에 달린 무기 가운데 가장 짧은 사거리입니다. 이 거리 안의 적은 모든 무기가 쏠 수 있습니다. 무기가 없으면 0입니다.
 fn reach(ship: &Ship, tuning: &Tuning) -> f32 {
     let ranges = ship.mounts.iter().flatten();
@@ -333,7 +443,8 @@ mod tests {
 
     /// `bots`의 배를 봇이 조종하면서 대전이 끝나거나 `ticks`가 지날 때까지 진행합니다. 나머지 배는 가만히 있습니다.
     fn play(sim: &mut Sim, bots: &[ShipId], ticks: u64) {
-        let mut seq = 0;
+        // 여러 번 불러도 입력의 번호가 이어지도록 Tick에서 시작합니다. 한 Tick의 입력은 1000개보다 적습니다.
+        let mut seq = (sim.tick() * 1_000) as u32;
         for _ in 0..ticks {
             let mut inputs = PlayerInputs::new();
             if sim.tick().is_multiple_of(THINK_TICKS) {
@@ -385,17 +496,17 @@ mod tests {
     fn bots_combine_weapons_and_buy_weapons_that_only_a_port_sells() {
         let (mut sim, ships) = full_room();
 
-        play(&mut sim, &ships, 12_000);
+        // 교역항에서 산 무기는 곧 조합의 재료로 쓰이므로, 20분 동안 100Tick마다 단 무기를 모읍니다.
+        let mut carried: Vec<WeaponId> = Vec::new();
+        for _ in 0..240 {
+            play(&mut sim, &ships, 100);
+            let mounts = sim.ships().flat_map(|ship| ship.mounts.iter().flatten());
+            carried.extend(mounts.filter_map(|mount| mount.weapon()));
+        }
+        carried.sort();
+        carried.dedup();
 
         let tuning = sim.tuning();
-        let carried = ships.iter().flat_map(|id| {
-            let ship = sim.ship(*id).expect("the ship is in the room");
-            let mounts = ship.mounts.iter().flatten();
-            mounts
-                .filter_map(|mount| mount.weapon())
-                .collect::<Vec<_>>()
-        });
-        let carried: Vec<WeaponId> = carried.collect();
         let made = |weapon: &WeaponId| !tuning.weapons[usize::from(weapon.0)].buyable;
         let port_only = |weapon: &WeaponId| {
             let ports = tuning.map.ports.iter();
@@ -450,6 +561,31 @@ mod tests {
             };
             let split = [near(70.0), near(50.0), near(30.0)];
             assert_eq!(split, [2, 2, 1], "{team:?}");
+        }
+    }
+
+    #[test]
+    fn one_bot_of_each_team_trades() {
+        let (mut sim, ships) = full_room();
+        let traders = |sim: &Sim| {
+            let hull = |ship: &Ship| sim.tuning().hull(ship.hull).clone();
+            let traders = sim.ships().filter(|ship| hull(ship).trader);
+            traders
+                .map(|ship| (ship.id, hull(ship).price))
+                .collect::<Vec<_>>()
+        };
+
+        // 2분이면 가장 싼 교역선의 값이 모입니다. 그 뒤의 6분 동안 교역의 이익으로 더 비싼 교역선으로 바꿉니다.
+        play(&mut sim, &ships, 2_400);
+        let before = traders(&sim);
+        play(&mut sim, &ships, 7_200);
+        let after = traders(&sim);
+
+        assert_eq!(before.len(), 2, "traders: {before:?}");
+        assert_eq!(after.len(), 2, "traders: {after:?}");
+        for ((id, before), (_, after)) in before.iter().zip(&after) {
+            assert!(after > before, "ship {id:?}: {before} to {after}");
+            assert_eq!(sim.ship(*id).and_then(|ship| ship.refusal), None);
         }
     }
 
