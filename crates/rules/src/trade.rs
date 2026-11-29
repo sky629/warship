@@ -1,4 +1,4 @@
-//! 교역입니다. 자기 진영의 본진에서 계약을 사고, 교역항에서 화물을 싣고, 본진에 돌아오면 보상을 받습니다.
+//! 교역입니다. 자기 진영의 본진에서 계약을 사고, 그 교역이 자기 진영에 정한 교역항에서 화물을 싣고, 본진에 돌아오면 보상을 받습니다.
 //! 계약과 화물은 무기나 장비와 같은 칸을 차지하고, 배가 가라앉으면 사라집니다.
 
 use crate::command::Refusal;
@@ -44,14 +44,14 @@ pub(crate) fn haul(world: &mut World, tuning: &Tuning, tick: u64) {
         let Some(ship) = world.ships.get_mut(&id) else {
             continue;
         };
-        let pos = ship.pos;
+        let (pos, team) = (ship.pos, ship.team);
         for slot in &mut ship.mounts {
             let item = slot.map(|mount| mount.item);
             match item {
                 Some(Item::Contract(trade)) => {
                     let port = tuning
                         .trade_of(trade)
-                        .map(|spec| tuning.map.ports[spec.port].pos);
+                        .map(|spec| tuning.map.ports[spec.ports[team.index()]].pos);
                     if port.is_some_and(|port| port.distance(pos) <= tuning.shop.range) {
                         *slot = Some(Mount::new(Item::Cargo(trade)));
                     }

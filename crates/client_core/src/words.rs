@@ -107,6 +107,8 @@ const NAMES: &[(&str, &str)] = &[
     ("Salt", "소금"),
     ("Spice", "향신료"),
     ("Silk", "비단"),
+    ("Ivory", "상아"),
+    ("Jade", "옥"),
     // 스킬
     ("Patch Up", "응급 수리"),
     ("Grapeshot", "포도탄"),
@@ -124,6 +126,12 @@ const NAMES: &[(&str, &str)] = &[
     ("South Port", "남쪽 항구"),
     ("Gunsmith Isle", "대장장이 섬"),
     ("Rigging Isle", "돛 장인의 섬"),
+    ("Frost Haven", "서리 포구"),
+    ("Gull Rock", "갈매기 바위"),
+    ("Amber Quay", "호박 부두"),
+    ("Coral Cove", "산호 만"),
+    ("Pearl Shoal", "진주 여울"),
+    ("Ember Bay", "노을 만"),
 ];
 
 /// 서버가 보낸 이름의 한국어 이름입니다. 표에 없으면 받은 이름 그대로입니다.

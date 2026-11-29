@@ -11,8 +11,8 @@ fn the_default_tuning_is_valid_and_starts_a_room() {
     assert_eq!(tuning.validate(), Ok(()));
 
     let sim = Sim::new(tuning);
-    // 진영마다 본진 하나, 라인 셋에 항구 하나와 타워 둘씩입니다.
-    assert_eq!(sim.structures().count(), 20);
+    // 진영마다 본진 하나와 그 곁의 타워 둘, 라인 셋에 항구 하나와 타워 셋씩입니다.
+    assert_eq!(sim.structures().count(), 30);
 }
 
 #[test]
@@ -21,7 +21,7 @@ fn a_new_ship_carries_the_start_weapons() {
     let id = sim.add_ship(crate::ids::Team::BLUE);
 
     let ship = sim.ship(id).unwrap();
-    assert_eq!(ship.pos, Vec2::new(87.0, 32.0));
+    assert_eq!(ship.pos, Vec2::new(87.0, 50.0));
     assert_eq!(ship.hp, 400);
     assert_eq!(ship.mounts[0].unwrap().weapon(), Some(WeaponId(0)));
     assert!(ship.mounts[1].is_none());
@@ -80,7 +80,7 @@ fn tunings_that_break_the_rules_are_refused() {
         |t| t.map.islands[1].center = Vec2::new(9.0, 30.0),
         |t| t.map.islands[1].center = Vec2::new(32.0, 50.0),
         // 없는 교역항의 교역, 값보다 보상이 크지 않은 교역, 맵 밖의 교역항, 섬 위의 교역항입니다.
-        |t| t.trades[0].port = 9,
+        |t| t.trades[0].ports[1] = 99,
         |t| t.trades[0].reward = t.trades[0].price,
         |t| t.map.ports[0].pos = Vec2::new(97.0, 24.0),
         |t| t.map.ports[0].pos = Vec2::new(48.0, 42.0),

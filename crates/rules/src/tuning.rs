@@ -236,8 +236,9 @@ pub struct TradeSpec {
     pub price: u32,
     /// 화물을 본진에 가져오면 받는 골드입니다. 계약의 값보다 큽니다.
     pub reward: u32,
-    /// 화물을 싣는 교역항입니다. `MapSpec::ports`의 자리입니다.
-    pub port: usize,
+    /// 화물을 싣는 교역항입니다. `MapSpec::ports`의 자리이고, 순서는 `Team::index`입니다.
+    /// 진영마다 다른 교역항을 적으면 두 진영이 본진에서 같은 거리를 갑니다.
+    pub ports: [usize; 2],
 }
 
 /// 무기 한 종류의 수치입니다. 무기마다 다른 점은 모두 이 구조체의 값입니다.
@@ -579,7 +580,8 @@ impl Tuning {
             }
         }
         for trade in &self.trades {
-            if trade.port >= self.map.ports.len() || trade.reward <= trade.price {
+            let on_map = trade.ports.iter().all(|port| *port < self.map.ports.len());
+            if !on_map || trade.reward <= trade.price {
                 return Err(format!(
                     "trade {}: it names a port of the map and pays more than its price",
                     trade.name
@@ -790,8 +792,9 @@ impl MapSpec {
 }
 
 impl Default for Tuning {
-    /// 96 x 64 맵입니다. 두 진영의 본진이 동서 끝에 있고, 북쪽과 가운데와 남쪽에 라인이 하나씩 있습니다.
-    /// 라인마다 진영별로 항구 하나와 타워 둘(안쪽과 바깥)이 있습니다. 라인과 라인 사이에 섬이 셋씩 있고, 바깥쪽 라인의 바깥 한가운데에 섬과 교역항이 하나씩 있습니다.
+    /// 96 x 100 맵입니다. 두 진영의 본진이 동서 끝에 있고, 가운데의 구역에 북쪽과 가운데와 남쪽의 라인이 하나씩 있습니다.
+    /// 라인마다 진영별로 항구 하나와 타워 셋이 있고, 본진의 곁에 타워가 둘 있습니다. 라인과 라인 사이에 섬이 셋씩 있고, 바깥쪽 라인의 바깥 한가운데에 섬과 상점이 하나씩 있습니다.
+    /// 라인의 구역의 북쪽과 남쪽에는 섬의 줄로 나뉜 교역 구역이 있고, 구역마다 교역항이 셋 있습니다.
     fn default() -> Tuning {
         let gun = |name, damage, range, cooldown_ticks, shot_speed, hits| WeaponSpec {
             name,
@@ -822,11 +825,11 @@ impl Default for Tuning {
             price,
             effect,
         };
-        let trade = |name, price, reward, port| TradeSpec {
+        let trade = |name, price, reward, ports| TradeSpec {
             name,
             price,
             reward,
-            port,
+            ports,
         };
         let gear = |name, price, effect| GearSpec {
             name,
@@ -856,12 +859,12 @@ impl Default for Tuning {
         };
         let both = Hits::ShipsAndStructures;
         // 라인의 남북 자리입니다. 북쪽, 가운데, 남쪽의 순서입니다.
-        let lanes = [52.0, 32.0, 12.0];
+        let lanes = [70.0, 50.0, 30.0];
         let mut structures = Vec::new();
-        // 라인마다 항구의 앞에 안쪽 타워가, 그 앞에 바깥 타워가 있습니다.
-        for (team, base_x, harbor_x, towers) in [
-            (Team::RED, 5.0, 14.0, [22.0, 30.0]),
-            (Team::BLUE, 91.0, 82.0, [74.0, 66.0]),
+        // 라인마다 항구의 앞에 타워가 셋 있고, 본진의 북쪽과 남쪽에 타워가 하나씩 있습니다.
+        for (team, base_x, guard_x, harbor_x, towers) in [
+            (Team::RED, 5.0, 9.0, 14.0, [22.0, 30.0, 38.0]),
+            (Team::BLUE, 91.0, 87.0, 82.0, [74.0, 66.0, 58.0]),
         ] {
             let site = |kind, x, y, lane| StructureSite {
                 kind,
@@ -869,7 +872,10 @@ impl Default for Tuning {
                 pos: Vec2::new(x, y),
                 lane,
             };
-            structures.push(site(StructureKind::Base, base_x, 32.0, None));
+            structures.push(site(StructureKind::Base, base_x, 50.0, None));
+            for y in [43.0, 57.0] {
+                structures.push(site(StructureKind::Tower, guard_x, y, None));
+            }
             for (lane, y) in lanes.into_iter().enumerate() {
                 structures.push(site(StructureKind::Harbor, harbor_x, y, Some(lane)));
                 for tower_x in towers {
@@ -1440,12 +1446,15 @@ impl Default for Tuning {
                 ),
             ],
             trades: vec![
-                // 교역선 한 척이 1분에 남기는 이익이 전투하는 배의 보상(1분에 약 75골드)과 비슷하거나 조금 많게 맞춘 값입니다.
-                // 한 바퀴에 약 20초가 걸립니다.
-                trade("Timber", 60, 95, 0),
-                trade("Salt", 60, 95, 1),
-                trade("Spice", 300, 350, 0),
-                trade("Silk", 300, 350, 1),
+                // 가장 싼 교역선 한 척이 한 바퀴에 걸리는 시간은 가까운 교역항 약 20초, 가운데 교역항 약 28초, 먼 교역항 약 36초입니다.
+                // 한 바퀴의 이익을 그 시간으로 나눈 값은 먼 교역일수록 큽니다. 먼 교역항은 적의 본진 쪽에 있습니다.
+                // 가까운 교역항, 가운데 교역항, 적의 본진 쪽의 먼 교역항의 순서입니다. 북쪽 구역과 남쪽 구역에 하나씩 있습니다.
+                trade("Timber", 60, 95, [4, 6]),
+                trade("Salt", 60, 95, [7, 9]),
+                trade("Spice", 200, 265, [5, 5]),
+                trade("Silk", 200, 265, [8, 8]),
+                trade("Ivory", 400, 500, [6, 4]),
+                trade("Jade", 400, 500, [9, 7]),
             ],
             gear: vec![
                 gear("Oak Planking", 200, GearEffect::Planking { max_hp: 250 }),
@@ -1595,36 +1604,44 @@ impl Default for Tuning {
             economy: EconomyTuning { income_per_sec: 2 },
             map: MapSpec {
                 width: 96.0,
-                height: 64.0,
-                spawns: [Vec2::new(9.0, 32.0), Vec2::new(87.0, 32.0)],
+                height: 100.0,
+                spawns: [Vec2::new(9.0, 50.0), Vec2::new(87.0, 50.0)],
                 lanes: lanes
                     .into_iter()
                     .map(|y| vec![Vec2::new(16.0, y), Vec2::new(80.0, y)])
                     .collect(),
                 structures,
                 // 라인과 라인 사이에 섬이 셋씩 있고, 바깥쪽 라인의 바깥 한가운데에 섬이 하나씩 있습니다.
+                // 그 바깥의 섬 다섯 개의 줄이 라인의 구역과 교역 구역을 나누고, 교역 구역의 교역항마다 뒤에 작은 섬이 있습니다.
+                // 북쪽 절반의 자리이고, 남쪽 절반은 이것을 뒤집은 것입니다.
                 islands: [
-                    (48.0, 42.0, 5.0),
-                    (32.0, 42.0, 3.5),
-                    (64.0, 42.0, 3.5),
-                    (48.0, 22.0, 5.0),
-                    (32.0, 22.0, 3.5),
-                    (64.0, 22.0, 3.5),
-                    (48.0, 59.5, 2.5),
-                    (48.0, 4.5, 2.5),
+                    (48.0, 60.0, 5.0),
+                    (32.0, 60.0, 3.5),
+                    (64.0, 60.0, 3.5),
+                    (48.0, 77.5, 2.5),
+                    (14.0, 84.0, 3.0),
+                    (32.0, 84.0, 3.5),
+                    (48.0, 85.0, 3.0),
+                    (64.0, 84.0, 3.5),
+                    (82.0, 84.0, 3.0),
+                    (22.0, 96.0, 2.5),
+                    (48.0, 96.5, 2.5),
+                    (74.0, 96.0, 2.5),
                 ]
                 .into_iter()
+                .flat_map(|(x, y, radius)| [(x, y, radius), (x, 100.0 - y, radius)])
                 .map(|(x, y, radius)| Island {
                     center: Vec2::new(x, y),
                     radius,
                 })
                 .collect(),
-                // 모두 두 진영의 본진에서 같은 거리에 있습니다. 앞의 둘은 바깥쪽 섬의 안쪽이고 교역의 목적지입니다.
+                // 앞의 넷은 상점이고, 두 진영의 본진에서 같은 거리에 있습니다. 앞의 둘은 바깥쪽 섬의 안쪽이고,
                 // 뒤의 둘은 가운데 라인을 사이에 둔 두 큰 섬의 물가입니다.
-                ports: vec![
+                // 그 뒤의 여섯은 교역 구역의 교역항이고 교역의 목적지입니다. 서쪽, 가운데, 동쪽의 순서로 북쪽 구역의 셋과 남쪽 구역의 셋입니다.
+                ports: [
                     Port {
                         name: "North Port",
-                        pos: Vec2::new(48.0, 56.0),
+                        pos: Vec2::new(48.0, 74.0),
                         // 건물을 부수는 포를 팝니다.
                         stock: Stock {
                             weapons: vec![WeaponId(17)],
@@ -1635,7 +1652,7 @@ impl Default for Tuning {
                     },
                     Port {
                         name: "South Port",
-                        pos: Vec2::new(48.0, 8.0),
+                        pos: Vec2::new(48.0, 26.0),
                         // 튕기는 포를 팝니다.
                         stock: Stock {
                             weapons: vec![WeaponId(32)],
@@ -1646,7 +1663,7 @@ impl Default for Tuning {
                     },
                     Port {
                         name: "Gunsmith Isle",
-                        pos: Vec2::new(48.0, 36.0),
+                        pos: Vec2::new(48.0, 54.0),
                         stock: Stock {
                             weapons: [2, 4, 9, 10, 11, 18].map(WeaponId).to_vec(),
                             recipes: [
@@ -1660,7 +1677,7 @@ impl Default for Tuning {
                     },
                     Port {
                         name: "Rigging Isle",
-                        pos: Vec2::new(48.0, 28.0),
+                        pos: Vec2::new(48.0, 46.0),
                         stock: Stock {
                             weapons: vec![WeaponId(35), WeaponId(47)],
                             gear: vec![GearId(2), GearId(3)],
@@ -1669,9 +1686,26 @@ impl Default for Tuning {
                             ..Stock::default()
                         },
                     },
-                ],
+                ]
+                .into_iter()
+                .chain(
+                    [
+                        ("Frost Haven", 22.0, 92.0),
+                        ("Gull Rock", 48.0, 93.0),
+                        ("Amber Quay", 74.0, 92.0),
+                        ("Coral Cove", 22.0, 8.0),
+                        ("Pearl Shoal", 48.0, 7.0),
+                        ("Ember Bay", 74.0, 8.0),
+                    ]
+                    .map(|(name, x, y)| Port {
+                        name,
+                        pos: Vec2::new(x, y),
+                        stock: Stock::default(),
+                    }),
+                )
+                .collect(),
                 // 라인과 라인 사이, 섬과 섬 사이의 물길입니다. 라인의 NPC 배의 시야 밖입니다.
-                camps: [(40.0, 42.0), (56.0, 42.0), (40.0, 22.0), (56.0, 22.0)]
+                camps: [(40.0, 60.0), (56.0, 60.0), (40.0, 40.0), (56.0, 40.0)]
                     .into_iter()
                     .map(|(x, y)| Camp {
                         pos: Vec2::new(x, y),

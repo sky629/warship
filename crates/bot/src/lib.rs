@@ -442,13 +442,13 @@ mod tests {
         // 첫 NPC 배가 나와서 두 진영이 라인의 가운데에서 만날 때까지 진행합니다.
         play(&mut sim, &ships, 300);
 
-        // 라인은 북쪽(y 52), 가운데(y 32), 남쪽(y 12)입니다. 배 다섯 척은 둘, 둘, 하나로 나뉩니다.
+        // 라인은 북쪽(y 70), 가운데(y 50), 남쪽(y 30)입니다. 배 다섯 척은 둘, 둘, 하나로 나뉩니다.
         for team in Team::ALL {
             let near = |lane: f32| {
                 let mine = sim.ships().filter(|ship| ship.team == team);
                 mine.filter(|ship| (ship.pos.y - lane).abs() < 6.0).count()
             };
-            let split = [near(52.0), near(32.0), near(12.0)];
+            let split = [near(70.0), near(50.0), near(30.0)];
             assert_eq!(split, [2, 2, 1], "{team:?}");
         }
     }

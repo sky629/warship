@@ -363,11 +363,12 @@ impl Welcome {
             let wire = points.iter().map(|point| WireVec2::new(point.x, point.y));
             wire.collect()
         };
+        let team = sim.ship(ship)?.team;
         Some(Welcome {
             room: room.to_string(),
             token,
             ship: ship.0,
-            team: sim.ship(ship)?.team.into(),
+            team: team.into(),
             tick_hz: tuning.tick_hz,
             level_xp: tuning.growth.level_xp.clone(),
             shop_range: tuning.shop.range,
@@ -433,7 +434,7 @@ impl Welcome {
                     name: trade.name.to_string(),
                     price: trade.price,
                     reward: trade.reward,
-                    port: trade.port as u16,
+                    port: trade.ports[team.index()] as u16,
                 })
                 .collect(),
             hire: WireHire {
