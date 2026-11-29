@@ -9,7 +9,7 @@
 //! - HP가 적으면 본진으로 돌아가서 수리를 받습니다.
 //! - 그 밖에는 맡은 라인에서 가장 앞선 아군 NPC 배와 함께 싸웁니다. 아군 NPC 배가 없으면 그 라인의 적 건물을 치러 갑니다.
 //! - 진영마다 한 척은 교역을 합니다. 처음의 선체에서 골드가 모이면 교역선으로 바꾸고, 계약을 사서 교역항에 갔다가 본진으로 돌아옵니다.
-//!   가장 비싼 전투용 선체의 값이 모이면 그 선체로 바꾸고, 그 뒤에는 다른 봇과 같이 싸웁니다.
+//!   가장 비싼 교역선보다 비싼 전투용 선체의 값이 모이면 그 선체로 바꾸고, 그 뒤에는 다른 봇과 같이 싸웁니다.
 
 use warship_rules::{
     Command, GearId, HullId, HullSpec, Item, RecipeId, Ship, ShipId, Sim, SkillEffect, Stock,
@@ -89,13 +89,22 @@ pub fn plan(sim: &Sim, id: ShipId) -> Plan {
     }
     for (id, spec, state) in skills {
         let useful = match spec.effect {
-            SkillEffect::Repair { .. } | SkillEffect::Brace { .. } | SkillEffect::Rally { .. } => {
-                below(REPAIR_PERCENT)
-            }
-            SkillEffect::Salvo { radius, .. } | SkillEffect::Snare { radius, .. } => {
-                enemy_within(sim, ship, radius)
-            }
-            SkillEffect::Sprint { .. } | SkillEffect::Cloak { .. } => hurt,
+            SkillEffect::Repair { .. }
+            | SkillEffect::Brace { .. }
+            | SkillEffect::Rally { .. }
+            | SkillEffect::Fortify { .. } => below(REPAIR_PERCENT),
+            SkillEffect::Salvo { radius, .. }
+            | SkillEffect::Snare { radius, .. }
+            | SkillEffect::Bind { radius, .. }
+            | SkillEffect::Drain { radius, .. }
+            | SkillEffect::Firestorm { radius, .. }
+            | SkillEffect::Strike { radius, .. } => enemy_within(sim, ship, radius),
+            // 자폭은 물러날 만큼 HP가 적을 때 적이 가까이에 있으면 씁니다.
+            SkillEffect::Scuttle { radius, .. } => hurt && enemy_within(sim, ship, radius),
+            SkillEffect::Sprint { .. }
+            | SkillEffect::Cloak { .. }
+            | SkillEffect::Tailwind { .. } => hurt,
+            SkillEffect::Summon { .. } => true,
             SkillEffect::Reload => enemy_within(sim, ship, reach(ship, tuning)),
         };
         if useful && state.rank > 0 && state.ready_at <= sim.tick() {
@@ -282,7 +291,7 @@ struct Errand {
 /// 교역선을 탄 봇의 할 일입니다. 교역선이 아니거나 본진이 없으면 없습니다.
 /// - 계약을 달고 있으면 그 교역의 교역항으로 갑니다. 본진을 떠나기 전에 빈 칸에 같은 계약을 살 수 있는 만큼 삽니다.
 /// - 화물만 달고 있으면 본진으로 돌아갑니다.
-/// - 아무것도 달고 있지 않으면 본진에서 선체를 바꾸거나 계약을 삽니다. 가장 비싼 전투용 선체의 값이 모였으면 그 선체로 바꾸고,
+/// - 아무것도 달고 있지 않으면 본진에서 선체를 바꾸거나 계약을 삽니다. 가장 비싼 교역선보다 비싼 전투용 선체의 값이 모였으면 그 가운데 가장 싼 선체로 바꾸고,
 ///   더 비싼 교역선의 값과 그 칸을 가장 싼 계약으로 채울 값이 모였으면 그 교역선으로 바꿉니다.
 ///   그 밖에는 한 번 다녀와서 남는 이익을 본진에서 교역항까지의 거리로 나눈 값이 가장 큰 교역의 계약을 삽니다.
 fn errand(sim: &Sim, ship: &Ship) -> Option<Errand> {
@@ -340,9 +349,12 @@ fn next_hull(ship: &Ship, tuning: &Tuning) -> Option<Command> {
     let funds = ship.gold + refund as u32;
     let hulls = || (0..tuning.hulls.len()).map(|index| (index, &tuning.hulls[index]));
     let roomy = |spec: &HullSpec| spec.mounts >= hull.mounts;
+    // 가장 비싼 교역선보다 비싼 전투용 선체 가운데 가장 싼 것입니다.
+    let dearest = hulls().filter(|(_, spec)| spec.trader);
+    let dearest = dearest.map(|(_, spec)| spec.price).max()?;
     let fighter = hulls()
-        .filter(|(_, spec)| !spec.trader && roomy(spec))
-        .max_by_key(|(_, spec)| spec.price);
+        .filter(|(_, spec)| !spec.trader && roomy(spec) && spec.price > dearest)
+        .min_by_key(|(_, spec)| spec.price);
     let cheapest = tuning.trades.iter().map(|trade| trade.price).min()?;
     let trader = hulls()
         .filter(|(_, spec)| spec.trader && roomy(spec) && spec.price > hull.price)

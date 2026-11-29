@@ -102,6 +102,43 @@ pub(crate) fn spawn_hired(world: &mut World, tuning: &Tuning, next_id: &mut u32)
     }
 }
 
+/// 스킬이 부른 NPC 배를 부른 배의 옆에 내보냅니다. NPC 배는 남북으로 가장 가까운 라인에서, 그 자리보다 적의 본진에 가까운 첫 지점으로 향합니다.
+/// 라인이 없는 맵에서는 그 자리를 지킵니다.
+pub(crate) fn spawn_summoned(world: &mut World, tuning: &Tuning, next_id: &mut u32) {
+    let map = &tuning.map;
+    for (team, pos, kind, count) in std::mem::take(&mut world.summons) {
+        let entry = |lane: usize| map.path_point(team, lane, 0);
+        let gap = |lane: &usize| entry(*lane).map_or(f32::MAX, |entry| (entry.y - pos.y).abs());
+        let lane = (0..map.lanes.len()).min_by(|a, b| gap(a).total_cmp(&gap(b)));
+        let goal = map.base_of(team.enemy());
+        let ahead = |point: Vec2| goal.is_none_or(|goal| point.distance(goal) < pos.distance(goal));
+        let leg = lane.map_or(0, |lane| {
+            let legs = 0..map.lanes[lane].len();
+            let first = legs
+                .clone()
+                .find(|leg| map.path_point(team, lane, *leg).is_some_and(ahead));
+            first.unwrap_or(legs.end)
+        });
+        for nth in 0..count {
+            let id = CreepId(*next_id);
+            *next_id += 1;
+            let offset = (nth as f32 - (count - 1) as f32 / 2.0) * HIRED_GAP;
+            let creep = Creep {
+                id,
+                team,
+                kind,
+                lane,
+                leg,
+                pos: pos + Vec2::new(0.0, offset),
+                hp: tuning.creeps[kind].max_hp,
+                ready_at: 0,
+                target: None,
+            };
+            world.creeps.insert(id, creep);
+        }
+    }
+}
+
 /// 중립 몬스터의 자리 하나의 상태입니다.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct CampState {

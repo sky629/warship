@@ -120,6 +120,7 @@ impl Minimap {
 /// 창의 왼쪽 위에 놓이는 상점 창의 자리(픽셀)입니다. 위에서부터 탭 줄, 열린 탭의 줄(여러 열), 커서 아래의 줄을 설명하는 줄입니다.
 /// 이 내용의 둘레에 테두리의 자리가 있습니다.
 /// 탭의 너비, 줄의 높이, 열의 너비가 모두 같아서, 커서의 자리로 탭과 줄을 찾습니다. 줄은 첫 열을 위에서부터 채우고 다음 열로 이어집니다.
+/// 줄이 창의 높이에 다 들어가지 않으면 쪽으로 나누고, 한 번에 한 쪽만 보여 줍니다.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShopWindow {
     pub left: f32,
@@ -128,6 +129,10 @@ pub struct ShopWindow {
     /// 열린 탭의 줄의 수입니다.
     pub rows: usize,
     pub columns: usize,
+    /// 열 하나에 놓이는 줄의 수입니다.
+    pub lines: usize,
+    /// 지금 보여 주는 쪽의 번호입니다. 첫 쪽이 0입니다.
+    pub page: usize,
     /// 설명의 줄의 수입니다. 열린 탭에서 설명이 가장 긴 줄에 맞춥니다.
     pub footer_lines: usize,
 }
@@ -154,27 +159,51 @@ impl ShopWindow {
 
     /// 너비와 높이가 `window`인 창에서, 탭이 `tabs`개이고 열린 탭의 줄이 `rows`개이고 설명이 `footer_lines`줄인 상점 창의 자리입니다.
     /// 창의 너비에 들어가는 만큼만 열을 놓습니다. 보통은 두 열이고, 두 열로는 아래쪽의 칸 줄을 가릴 때 열을 늘립니다.
+    /// 가장 많은 열로도 가리면 칸 줄의 위까지 들어가는 줄만 놓고 나머지는 다음 쪽으로 넘깁니다. `page`가 마지막 쪽을 넘으면 마지막 쪽입니다.
     pub fn in_window(
         window: (f32, f32),
         tabs: usize,
         rows: usize,
         footer_lines: usize,
+        page: usize,
     ) -> ShopWindow {
         let room = (window.0 - (Self::MARGIN + Self::FRAME) * 2.0) / Self::COLUMN;
         let widest = (room as usize).clamp(1, Self::MAX_COLUMNS);
-        let with = |columns| ShopWindow {
+        let with = |columns: usize, lines: usize| ShopWindow {
             left: Self::MARGIN,
             top: Self::TOP,
             tabs,
             rows,
             columns,
+            lines,
+            page: 0,
             footer_lines,
         };
         let floor = window.1 - MountBar::LIFT;
         let fitting = (widest.min(2)..=widest)
-            .map(with)
+            .map(|columns| with(columns, rows.div_ceil(columns)))
             .find(|shop| shop.top + shop.height() <= floor);
-        fitting.unwrap_or(with(widest))
+        fitting.unwrap_or_else(|| {
+            let fixed = with(widest, 0);
+            let room = floor - fixed.top - fixed.height();
+            let lines = ((room / Self::ROW) as usize).max(1);
+            let paged = with(widest, lines);
+            ShopWindow {
+                page: page.min(paged.pages() - 1),
+                ..paged
+            }
+        })
+    }
+
+    /// 쪽의 수입니다. 줄이 없어도 한 쪽입니다.
+    pub fn pages(&self) -> usize {
+        self.rows.div_ceil(self.lines * self.columns).max(1)
+    }
+
+    /// 지금 쪽에 보이는 줄의 번호입니다.
+    pub fn shown(&self) -> std::ops::Range<usize> {
+        let first = self.page * self.lines * self.columns;
+        first..self.rows.min(first + self.lines * self.columns)
     }
 
     /// 테두리의 자리를 뺀 내용의 너비입니다.
@@ -186,14 +215,9 @@ impl ShopWindow {
         self.inner_width() + Self::FRAME * 2.0
     }
 
-    /// 열 하나에 놓이는 줄의 수입니다.
-    fn lines(&self) -> usize {
-        self.rows.div_ceil(self.columns)
-    }
-
     /// 탭 줄, 줄, 설명 줄을 합한 내용의 높이입니다.
     fn inner_height(&self) -> f32 {
-        Self::TAB + self.lines() as f32 * Self::ROW + self.footer_height()
+        Self::TAB + self.lines as f32 * Self::ROW + self.footer_height()
     }
 
     /// 설명의 높이입니다. 설명이 없어도 한 줄의 자리를 둡니다.
@@ -214,9 +238,10 @@ impl ShopWindow {
         (Self::FRAME + index as f32 * self.tab_width(), Self::FRAME)
     }
 
-    /// `index`번 줄이 상점 창의 왼쪽 위에서 얼마나 떨어져 있는지입니다.
+    /// 지금 쪽에 보이는 `index`번 줄이 상점 창의 왼쪽 위에서 얼마나 떨어져 있는지입니다.
     pub fn place(&self, index: usize) -> (f32, f32) {
-        let lines = self.lines().max(1);
+        let lines = self.lines.max(1);
+        let index = index.saturating_sub(self.shown().start);
         let (column, line) = (index / lines, index % lines);
         (
             Self::FRAME + column as f32 * Self::COLUMN,
@@ -228,7 +253,7 @@ impl ShopWindow {
     pub fn footer(&self) -> (f32, f32) {
         (
             Self::FRAME,
-            Self::FRAME + Self::TAB + self.lines() as f32 * Self::ROW,
+            Self::FRAME + Self::TAB + self.lines as f32 * Self::ROW,
         )
     }
 
@@ -261,8 +286,8 @@ impl ShopWindow {
             return None;
         }
         let (column, line) = ((x / Self::COLUMN) as usize, (y / Self::ROW) as usize);
-        let index = column * self.lines() + line;
-        (line < self.lines() && index < self.rows).then_some(index)
+        let index = self.shown().start + column * self.lines + line;
+        (line < self.lines && index < self.rows).then_some(index)
     }
 }
 
@@ -414,7 +439,7 @@ mod tests {
     #[test]
     fn the_shop_window_has_tabs_two_columns_and_finds_what_is_under_the_cursor() {
         // 탭이 넷이고, 열린 탭의 다섯 줄이 첫 열에 셋, 둘째 열에 둘 놓입니다. 내용은 테두리의 자리(8)만큼 안쪽에 있습니다.
-        let shop = ShopWindow::in_window((1000.0, 700.0), 4, 5, 1);
+        let shop = ShopWindow::in_window((1000.0, 700.0), 4, 5, 1, 0);
         assert_eq!((shop.left, shop.top), (10.0, 60.0));
         assert_eq!((shop.width(), shop.height()), (716.0, 188.0));
         assert_eq!(shop.tab_width(), 175.0);
@@ -456,7 +481,7 @@ mod tests {
     #[test]
     fn a_long_tab_gets_a_third_column_when_two_would_cover_the_mounts_and_the_window_is_wide() {
         // 높이 753의 창에서 칸 줄의 위쪽은 587입니다. 25줄을 두 열로 놓으면 상점 창의 아래쪽이 648입니다.
-        let shop = ShopWindow::in_window((1200.0, 753.0), 7, 25, 1);
+        let shop = ShopWindow::in_window((1200.0, 753.0), 7, 25, 1, 0);
         assert_eq!(shop.columns, 3);
         assert_eq!(shop.height(), 28.0 + 9.0 * 40.0 + 24.0 + 16.0);
         assert_eq!(shop.place(9), (8.0 + 350.0, 8.0 + 28.0));
@@ -465,15 +490,45 @@ mod tests {
             Some(18)
         );
 
-        assert_eq!(ShopWindow::in_window((1200.0, 753.0), 7, 20, 1).columns, 2);
-        assert_eq!(ShopWindow::in_window((1085.0, 753.0), 7, 25, 1).columns, 2);
+        assert_eq!(
+            ShopWindow::in_window((1200.0, 753.0), 7, 20, 1, 0).columns,
+            2
+        );
+    }
+
+    #[test]
+    fn a_tab_that_does_not_fit_is_split_into_pages() {
+        // 너비 1085의 창에는 두 열만 들어갑니다. 칸 줄의 위(587)까지 열마다 11줄이 들어가므로 25줄은 두 쪽입니다.
+        let shop = ShopWindow::in_window((1085.0, 753.0), 7, 25, 1, 0);
+        assert_eq!((shop.columns, shop.lines, shop.pages()), (2, 11, 2));
+        assert_eq!(shop.shown(), 0..22);
+        assert!(shop.top + shop.height() <= 587.0);
+        assert_eq!(
+            shop.row_at((10.0 + 8.0 + 5.0, 60.0 + 8.0 + 28.0 + 5.0)),
+            Some(0)
+        );
+
+        let next = ShopWindow::in_window((1085.0, 753.0), 7, 25, 1, 1);
+        assert_eq!(next.shown(), 22..25);
+        assert_eq!(next.place(22), (8.0, 8.0 + 28.0));
+        assert_eq!(
+            next.row_at((10.0 + 8.0 + 5.0, 60.0 + 8.0 + 28.0 + 5.0)),
+            Some(22)
+        );
+        assert_eq!(
+            next.row_at((10.0 + 8.0 + 5.0, 60.0 + 8.0 + 28.0 + 3.0 * 40.0 + 5.0)),
+            None,
+            "the last page ends after three rows"
+        );
+        // 마지막 쪽을 넘는 번호는 마지막 쪽입니다.
+        assert_eq!(ShopWindow::in_window((1085.0, 753.0), 7, 25, 1, 9).page, 1);
     }
 
     #[test]
     fn a_narrow_window_gets_the_shop_in_one_column() {
-        assert_eq!(ShopWindow::in_window((736.0, 700.0), 4, 5, 1).columns, 2);
+        assert_eq!(ShopWindow::in_window((736.0, 700.0), 4, 5, 1, 0).columns, 2);
 
-        let shop = ShopWindow::in_window((735.0, 700.0), 4, 5, 1);
+        let shop = ShopWindow::in_window((735.0, 700.0), 4, 5, 1, 0);
         assert_eq!(shop.columns, 1);
         assert_eq!((shop.width(), shop.height()), (366.0, 268.0));
         assert_eq!(shop.place(4), (8.0, 196.0));

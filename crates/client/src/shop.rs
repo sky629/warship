@@ -3,8 +3,10 @@
 //! 창은 화면의 왼쪽 위에 있습니다. 위에서부터 탭 줄, 열린 탭의 줄(아이콘, 이름, 짧은 설명, 값), 커서 아래의 줄의 설명입니다.
 //! 창을 열면 내 배가 있는 상점의 탭이 열립니다. 내 배가 있는 상점의 탭은 초록색이고, 다른 상점의 줄은 흐립니다.
 //! 자리는 `ShopWindow`가 정합니다. 그리는 자리와 클릭을 찾는 자리가 같은 계산을 씁니다.
+//! 줄이 창의 높이에 다 들어가지 않는 탭은 쪽으로 나뉘고, 설명의 오른쪽에 쪽의 번호가 나옵니다.
 //! 조건은 서버가 검사하고, 거절한 이유는 칸 줄의 위에 나옵니다.
 
+use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use warship_client_core::{ShopTab, ShopWindow, first_tab, ko, shop_tabs, shops_near};
@@ -19,6 +21,8 @@ pub struct ShopOpen {
     pub open: bool,
     /// 열려 있는 탭의 번호입니다.
     pub tab: usize,
+    /// 열려 있는 탭에서 보고 있는 쪽의 번호입니다.
+    pub page: usize,
 }
 
 /// 상점 창의 바탕입니다.
@@ -57,8 +61,8 @@ fn open_shop(
         let tab = tabs.get(open.tab);
         let rows = tab.map_or(0, |tab| tab.rows.len());
         let lines = tab.map_or(0, ShopTab::detail_lines);
-        let shop =
-            ShopWindow::in_window((window.width(), window.height()), tabs.len(), rows, lines);
+        let size = (window.width(), window.height());
+        let shop = ShopWindow::in_window(size, tabs.len(), rows, lines, open.page);
         (tabs, shop)
     })
 }
@@ -73,9 +77,11 @@ pub fn under_cursor(window: &Window, welcome: &Welcome, open: &ShopOpen) -> bool
 }
 
 /// B 키로 상점 창을 열고 닫고, 왼쪽 클릭한 탭을 열고, 왼쪽 클릭한 줄의 명령을 보냅니다.
+/// 줄이 여러 쪽이면 상점 창 위에서 마우스 휠을 굴려서 쪽을 넘깁니다.
 pub fn use_shop(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
+    scroll: Res<AccumulatedMouseScroll>,
     frame: Res<CurrentFrame>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut open: ResMut<ShopOpen>,
@@ -89,17 +95,28 @@ pub fn use_shop(
         // 창을 열 때는 내 배가 있는 상점의 탭을 엽니다.
         let near = frame.0.as_ref().map(|frame| shops_near(&welcome, frame));
         open.tab = first_tab(&shop_tabs(&welcome, &[]), &near.unwrap_or_default());
-    }
-    if !mouse.just_pressed(MouseButton::Left) {
-        return;
+        open.page = 0;
     }
     let shop = open_shop(&window, &welcome, &open, held(&frame));
     let (Some((tabs, shop)), Some(cursor)) = (shop, window.cursor_position()) else {
         return;
     };
     let cursor = (cursor.x, cursor.y);
+    // 휠을 아래로 굴리면 다음 쪽입니다. 한 프레임에 한 쪽만 넘깁니다.
+    if shop.covers(cursor) && scroll.delta.y != 0.0 {
+        let last = shop.pages() - 1;
+        open.page = if scroll.delta.y < 0.0 {
+            (shop.page + 1).min(last)
+        } else {
+            shop.page.saturating_sub(1)
+        };
+    }
+    if !mouse.just_pressed(MouseButton::Left) {
+        return;
+    }
     if let Some(tab) = shop.tab_at(cursor) {
         open.tab = tab;
+        open.page = 0;
     }
     let row = shop.row_at(cursor);
     let row = row.and_then(|row| tabs.get(open.tab)?.rows.get(row));
@@ -177,7 +194,13 @@ pub fn show_shop(
                     tab_cell.spawn(words(tab.title.clone(), 12.0, color));
                 });
         }
-        for (index, row) in tab.map_or(&[][..], |tab| &tab.rows).iter().enumerate() {
+        let rows = tab.map_or(&[][..], |tab| &tab.rows);
+        for (index, row) in rows
+            .iter()
+            .enumerate()
+            .take(shop.shown().end)
+            .skip(shop.shown().start)
+        {
             let back = if lit == Some(index) { LIT } else { Color::NONE };
             let size = (ShopWindow::COLUMN, ShopWindow::ROW);
             let name = if here { TEXT } else { DIM };
@@ -187,9 +210,12 @@ pub fn show_shop(
                 .spawn((cell(shop.place(index), size), BackgroundColor(back)))
                 .with_children(|line| {
                     ui::icon_tile(line, &assets, Some(&row.icon), 32.0);
+                    // 글이 길면 글이 잘리고, 값은 줄어들지 않습니다.
                     let text = Node {
                         flex_direction: FlexDirection::Column,
                         flex_grow: 1.0,
+                        flex_basis: px(0),
+                        min_width: px(0),
                         overflow: Overflow::clip(),
                         ..default()
                     };
@@ -204,7 +230,26 @@ pub fn show_shop(
         parent
             .spawn(cell(shop.footer(), size))
             .with_children(|line| {
-                line.spawn(words(footer, 13.0, GOLD));
+                let text = Node {
+                    flex_grow: 1.0,
+                    flex_basis: px(0),
+                    min_width: px(0),
+                    overflow: Overflow::clip(),
+                    ..default()
+                };
+                line.spawn(text).with_children(|text| {
+                    text.spawn(words(footer, 13.0, GOLD));
+                });
+                if shop.pages() > 1 {
+                    let pages = format!("{} / {}쪽 (마우스 휠)", shop.page + 1, shop.pages());
+                    let label = Node {
+                        flex_shrink: 0.0,
+                        ..default()
+                    };
+                    line.spawn(label).with_children(|label| {
+                        label.spawn(words(pages, 13.0, TEXT));
+                    });
+                }
             });
     });
 }

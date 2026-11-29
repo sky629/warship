@@ -29,7 +29,7 @@ fn a_new_ship_carries_the_start_weapons() {
 
 #[test]
 fn tunings_that_break_the_rules_are_refused() {
-    let broken: [fn(&mut Tuning); 53] = [
+    let broken: [fn(&mut Tuning); 55] = [
         |t| t.tick_hz = 0,
         |t| t.team_size = 0,
         |t| t.weapons[0].cooldown_ticks = 0,
@@ -59,7 +59,7 @@ fn tunings_that_break_the_rules_are_refused() {
         |t| t.skills[0].max_rank = 0,
         |t| t.skills[1].cooldown_ticks = 0,
         // 표에 없는 스킬을 가진 선체, 같은 스킬을 두 번 가진 선체, 가장 높은 단계에서 100%를 넘는 피해 감소입니다.
-        |t| t.hulls[0].skills = vec![SkillId(9)],
+        |t| t.hulls[0].skills = vec![SkillId(99)],
         |t| t.hulls[0].skills = vec![SkillId(0), SkillId(0)],
         |t| {
             t.skills[4].effect = SkillEffect::Brace {
@@ -103,8 +103,20 @@ fn tunings_that_break_the_rules_are_refused() {
                 secs: 0,
             }
         },
-        // 이어지는 시간이 없는 은신입니다.
+        // 이어지는 시간이 없는 은신과 결박, 없는 NPC 배를 부르는 스킬입니다.
         |t| t.skills[7].effect = SkillEffect::Cloak { ticks_per_rank: 0 },
+        |t| {
+            t.skills[9].effect = SkillEffect::Bind {
+                radius: 4.0,
+                ticks_per_rank: 0,
+            }
+        },
+        |t| {
+            t.skills[15].effect = SkillEffect::Summon {
+                creep: 99,
+                count_per_rank: 1,
+            }
+        },
         // 받는 피해를 100%보다 많이 줄이는 소모품입니다.
         |t| {
             t.supplies[2].effect = SupplyEffect::Brace {

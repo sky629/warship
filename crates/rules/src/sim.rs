@@ -120,6 +120,7 @@ impl Sim {
         creep::spawn(world, tuning, self.tick, &mut self.next_creep);
         creep::spawn_camps(world, tuning, self.tick, &mut self.next_creep);
         creep::spawn_hired(world, tuning, &mut self.next_creep);
+        creep::spawn_summoned(world, tuning, &mut self.next_creep);
         ship::move_ships(world, inputs, tuning, self.tick);
         creep::move_creeps(world, &self.sight, tuning);
         self.sight = vision::look(world, tuning, self.tick);

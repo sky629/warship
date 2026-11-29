@@ -172,6 +172,36 @@ pub enum SkillEffect {
         radius: f32,
         ticks: u32,
     },
+    /// `radius` 안의 적의 배가 단계마다 `ticks_per_rank` 동안 움직이지 못합니다.
+    Bind { radius: f32, ticks_per_rank: u32 },
+    /// `radius` 안의 모든 적의 배와 NPC 배에 피해를 주고, 준 피해만큼 자기 배의 HP를 회복합니다.
+    Drain { damage_per_rank: u32, radius: f32 },
+    /// `radius` 안의 모든 적의 배와 NPC 배에 피해를 주고 불을 붙입니다. 불은 `burn_secs` 동안 1초마다 단계마다 `burn_per_rank`의 피해를 줍니다.
+    Firestorm {
+        damage_per_rank: u32,
+        radius: f32,
+        burn_per_rank: u32,
+        burn_secs: u32,
+    },
+    /// `radius` 안의 가장 가까운 적 하나(배, NPC 배, 건물)에 피해를 줍니다.
+    Strike { damage_per_rank: u32, radius: f32 },
+    /// `radius` 안의 모든 적(건물 포함)에 피해를 주고, 자기 배는 가라앉습니다.
+    Scuttle { damage_per_rank: u32, radius: f32 },
+    /// `ticks` 동안 자기 배와 `radius` 안의 같은 진영의 배의 속도를 백분율만큼 올립니다.
+    Tailwind {
+        percent_per_rank: u32,
+        radius: f32,
+        ticks: u32,
+    },
+    /// `ticks` 동안 자기 배와 `radius` 안의 같은 진영의 배가 받는 피해를 백분율만큼 줄입니다.
+    Fortify {
+        percent_per_rank: u32,
+        radius: f32,
+        ticks: u32,
+    },
+    /// 자기 배의 옆에 같은 진영의 NPC 배(`Tuning::creeps`의 `creep` 행)를 단계마다 `count_per_rank` 척씩 내보냅니다.
+    /// NPC 배는 가장 가까운 라인을 따라 적의 본진으로 갑니다.
+    Summon { creep: usize, count_per_rank: u8 },
 }
 
 /// 장비 한 종류의 수치입니다.
@@ -612,9 +642,26 @@ impl Tuning {
         }
         for skill in &self.skills {
             let effect_fits = match skill.effect {
-                SkillEffect::Salvo { radius, .. } | SkillEffect::Rally { radius, .. } => {
-                    is_positive(radius)
-                }
+                SkillEffect::Salvo { radius, .. }
+                | SkillEffect::Rally { radius, .. }
+                | SkillEffect::Drain { radius, .. }
+                | SkillEffect::Firestorm { radius, .. }
+                | SkillEffect::Strike { radius, .. }
+                | SkillEffect::Scuttle { radius, .. }
+                | SkillEffect::Tailwind { radius, .. } => is_positive(radius),
+                SkillEffect::Bind {
+                    radius,
+                    ticks_per_rank,
+                } => is_positive(radius) && ticks_per_rank > 0,
+                SkillEffect::Fortify {
+                    percent_per_rank,
+                    radius,
+                    ..
+                } => is_positive(radius) && percent_per_rank * u32::from(skill.max_rank) <= 100,
+                SkillEffect::Summon {
+                    creep,
+                    count_per_rank,
+                } => creep < self.creeps.len() && count_per_rank > 0,
                 // 가장 높은 단계에서도 배가 서지 않아야 합니다.
                 SkillEffect::Snare {
                     percent_per_rank,
@@ -632,7 +679,7 @@ impl Tuning {
             };
             if skill.cooldown_ticks == 0 || skill.max_rank == 0 || !effect_fits {
                 return Err(format!(
-                    "skill {}: cooldown_ticks, max_rank and radius must be positive, a cloak must last, a brace takes at most 100 percent, and a snare less than 100 percent",
+                    "skill {}: cooldown_ticks, max_rank and radius must be positive, a cloak and a bind must last, a brace takes at most 100 percent, a snare less than 100 percent, and a summon names a creep of the table",
                     skill.name
                 ));
             }
@@ -851,11 +898,28 @@ impl Default for Tuning {
         };
         // 스킬 표의 자리입니다.
         let (patch, grape, sail, broadside, iron, rally, chain, night) = (0, 1, 2, 3, 4, 5, 6, 7);
+        // 선체마다 하나씩 가진 고유 스킬입니다.
+        let (fire_ship, hooks, boarding, powder_fire, long_tom, fair_wind) = (8, 9, 10, 11, 12, 13);
+        let (close_order, escort, ram, careen, thunder, sea_anchor) = (14, 15, 16, 17, 18, 19);
+        let (ghost_sail, hellfire, kraken, fleet, salute, keg) = (20, 21, 22, 23, 24, 25);
+        let (plunder, bastion, trade_wind) = (26, 27, 28);
         let skill = |name, cooldown_ticks, effect| SkillSpec {
             name,
             cooldown_ticks,
             max_rank: 3,
             effect,
+        };
+        let trader = |hull: HullSpec| HullSpec {
+            trader: true,
+            ..hull
+        };
+        let mended = |repair_per_sec, hull: HullSpec| HullSpec {
+            repair_per_sec,
+            ..hull
+        };
+        let armored = |armor_percent, hull: HullSpec| HullSpec {
+            armor_percent,
+            ..hull
         };
         let both = Hits::ShipsAndStructures;
         // 라인의 남북 자리입니다. 북쪽, 가운데, 남쪽의 순서입니다.
@@ -896,63 +960,101 @@ impl Default for Tuning {
                 assist_ticks: 200,
                 length: 1.95,
             },
-            // 값의 순서입니다. 같은 값의 선체는 서로 다른 역할을 합니다: 화력, 속도, 지원, 방어, 교역.
-            // 값의 단계는 1000, 2800, 6000, 13000, 18000, 30000입니다. 싸우는 배는 1분에 약 1400골드를 벌고, 한 판은 30분쯤 걸립니다.
+            // 값의 순서입니다. 같은 값의 선체는 서로 다른 역할을 하고, 선체마다 고유 스킬이 하나 있습니다.
+            // 값의 단계는 1000, 2800, 4500, 6000, 8000, 13000, 16000, 18000, 24000, 30000이고, 그 위에 35000과 44000의 최종 선체가 하나씩 있습니다.
+            // 싸우는 배는 1분에 약 1400골드를 벌고, 한 판은 30분쯤 걸립니다.
             // 같은 값의 전투용 선체는 칸의 수가 같습니다. 칸이 하나 적은 선체는 봇끼리의 대전에서 양쪽 자리 모두 졌습니다.
             hulls: vec![
                 hull("Sloop", 0, 400, 4.0, 3, &[patch, grape, sail]),
-                HullSpec {
-                    trader: true,
-                    ..hull("Lugger", 500, 220, 4.6, 4, &[sail])
-                },
+                trader(hull("Lugger", 500, 220, 4.6, 4, &[sail])),
                 hull("Cutter", 1000, 450, 4.8, 3, &[sail, night]),
                 hull("Ketch", 1000, 440, 3.7, 3, &[patch, grape]),
+                hull("Fire Sloop", 1000, 380, 4.4, 3, &[sail, fire_ship]),
+                hull("Smack", 1000, 470, 3.9, 3, &[patch, hooks]),
                 hull("Brig", 2800, 650, 3.8, 4, &[patch, grape, sail]),
                 hull("Corvette", 2800, 600, 4.6, 4, &[grape, sail, chain, night]),
-                HullSpec {
-                    repair_per_sec: 3,
-                    ..hull("Schooner", 2800, 560, 4.1, 4, &[patch, rally, sail])
-                },
-                HullSpec {
-                    armor_percent: 12,
-                    ..hull("Gunboat", 2800, 570, 3.4, 4, &[patch, grape, iron])
-                },
+                mended(
+                    3,
+                    hull("Schooner", 2800, 560, 4.1, 4, &[patch, rally, sail]),
+                ),
+                armored(
+                    12,
+                    hull("Gunboat", 2800, 570, 3.4, 4, &[patch, grape, iron]),
+                ),
+                hull("Ram Galley", 4500, 800, 4.3, 4, &[patch, grape, ram]),
+                hull("Hunter", 4500, 720, 3.8, 4, &[patch, sail, long_tom]),
+                hull("Fire Brig", 4500, 700, 4.4, 4, &[sail, iron, keg]),
                 hull("Frigate", 6000, 950, 3.6, 5, &[patch, grape, broadside]),
-                HullSpec {
-                    repair_per_sec: 4,
-                    ..hull("Tender", 6000, 800, 3.7, 5, &[patch, rally, sail])
-                },
+                mended(4, hull("Tender", 6000, 800, 3.7, 5, &[patch, rally, sail])),
                 hull("Xebec", 6000, 900, 4.4, 5, &[grape, sail, chain, night]),
-                HullSpec {
-                    armor_percent: 12,
-                    ..hull("Ironside", 6000, 900, 3.3, 5, &[patch, iron, chain])
-                },
-                HullSpec {
-                    trader: true,
-                    ..hull("Merchantman", 8000, 500, 4.2, 6, &[patch, sail])
-                },
+                armored(
+                    12,
+                    hull("Ironside", 6000, 900, 3.3, 5, &[patch, iron, chain]),
+                ),
+                trader(hull("Merchantman", 8000, 500, 4.2, 6, &[patch, sail])),
+                hull(
+                    "Weather Ship",
+                    8000,
+                    1150,
+                    3.5,
+                    5,
+                    &[patch, grape, sea_anchor],
+                ),
+                hull("Shadow", 8000, 1000, 4.3, 5, &[sail, boarding, ghost_sail]),
+                hull("Netter", 8000, 1100, 3.7, 5, &[patch, hooks, fair_wind]),
                 hull("Galleon", 13000, 1500, 3.2, 6, &[patch, grape, iron]),
-                HullSpec {
-                    armor_percent: 15,
-                    ..hull("Bulwark", 13000, 1400, 2.9, 6, &[patch, iron, chain])
-                },
-                hull("Bomb Ketch", 13000, 1350, 3.1, 6, &[grape, broadside, sail]),
+                armored(
+                    15,
+                    hull("Bulwark", 13000, 1400, 2.9, 6, &[patch, iron, close_order]),
+                ),
+                hull(
+                    "Bomb Ketch",
+                    13000,
+                    1350,
+                    3.1,
+                    6,
+                    &[grape, broadside, powder_fire],
+                ),
                 hull(
                     "Privateer",
                     13000,
                     1300,
                     4.0,
                     6,
-                    &[grape, sail, chain, night],
+                    &[sail, chain, night, boarding],
                 ),
-                HullSpec {
-                    repair_per_sec: 6,
-                    ..hull("Commodore", 13000, 1250, 3.3, 6, &[patch, rally, iron])
-                },
-                HullSpec {
-                    trader: true,
-                    ..hull("East Indiaman", 16000, 1100, 3.8, 6, &[patch, sail, iron])
-                },
+                mended(
+                    6,
+                    hull("Commodore", 13000, 1250, 3.3, 6, &[patch, rally, escort]),
+                ),
+                trader(hull(
+                    "East Indiaman",
+                    16000,
+                    1100,
+                    3.8,
+                    6,
+                    &[patch, sail, iron],
+                )),
+                armored(
+                    15,
+                    hull(
+                        "Turtle Ship",
+                        16000,
+                        1800,
+                        3.0,
+                        6,
+                        &[patch, iron, powder_fire],
+                    ),
+                ),
+                hull(
+                    "Thunderer",
+                    16000,
+                    1700,
+                    3.4,
+                    6,
+                    &[patch, boarding, thunder],
+                ),
+                hull("Longship", 16000, 1650, 4.2, 6, &[grape, sail, ram]),
                 hull(
                     "Man-of-War",
                     18000,
@@ -969,36 +1071,80 @@ impl Default for Tuning {
                     6,
                     &[grape, sail, chain, broadside],
                 ),
-                HullSpec {
-                    armor_percent: 18,
-                    ..hull("Ironclad", 18000, 2100, 2.6, 6, &[patch, iron, chain])
-                },
+                armored(
+                    18,
+                    hull("Ironclad", 18000, 2100, 2.6, 6, &[patch, iron, chain]),
+                ),
+                hull(
+                    "Phantom",
+                    18000,
+                    2000,
+                    3.5,
+                    6,
+                    &[chain, plunder, ghost_sail],
+                ),
+                mended(
+                    6,
+                    hull("Guardian", 18000, 2100, 3.1, 6, &[patch, rally, bastion]),
+                ),
+                hull(
+                    "Sovereign",
+                    24000,
+                    2800,
+                    3.2,
+                    6,
+                    &[patch, iron, sea_anchor, salute],
+                ),
+                hull("Tempest", 24000, 2500, 3.9, 6, &[sail, plunder, thunder]),
                 hull(
                     "Ship of the Line",
                     30000,
                     3400,
                     2.8,
                     6,
-                    &[patch, broadside, iron, rally],
+                    &[patch, broadside, iron, long_tom],
                 ),
-                HullSpec {
-                    repair_per_sec: 10,
-                    ..hull(
+                mended(
+                    10,
+                    hull(
                         "Flagship",
                         30000,
                         3000,
                         2.9,
                         6,
-                        &[patch, grape, iron, rally],
-                    )
-                },
+                        &[patch, rally, close_order, fair_wind],
+                    ),
+                ),
                 hull(
                     "Great Corsair",
                     30000,
                     2900,
                     3.6,
                     6,
-                    &[grape, sail, chain, night],
+                    &[grape, sail, hooks, night],
+                ),
+                hull("Abyss", 30000, 3000, 3.3, 6, &[iron, plunder, escort]),
+                hull(
+                    "Corsair King",
+                    35000,
+                    3600,
+                    4.2,
+                    6,
+                    &[thunder, kraken, trade_wind, ghost_sail],
+                ),
+                armored(
+                    10,
+                    mended(
+                        12,
+                        hull(
+                            "Sea Sovereign",
+                            44000,
+                            4400,
+                            3.2,
+                            6,
+                            &[careen, bastion, hellfire, fleet],
+                        ),
+                    ),
                 ),
             ],
             weapons: vec![
@@ -1522,6 +1668,175 @@ impl Default for Tuning {
                     },
                 ),
                 skill("Night Run", 900, SkillEffect::Cloak { ticks_per_rank: 80 }),
+                skill(
+                    "Fire Ship",
+                    400,
+                    SkillEffect::Scuttle {
+                        damage_per_rank: 150,
+                        radius: 4.5,
+                    },
+                ),
+                skill(
+                    "Grappling Hooks",
+                    500,
+                    SkillEffect::Bind {
+                        radius: 4.0,
+                        ticks_per_rank: 20,
+                    },
+                ),
+                skill(
+                    "Boarding Party",
+                    400,
+                    SkillEffect::Drain {
+                        damage_per_rank: 35,
+                        radius: 4.0,
+                    },
+                ),
+                skill(
+                    "Powder Fire",
+                    400,
+                    SkillEffect::Firestorm {
+                        damage_per_rank: 25,
+                        radius: 4.5,
+                        burn_per_rank: 8,
+                        burn_secs: 4,
+                    },
+                ),
+                skill(
+                    "Long Tom",
+                    400,
+                    SkillEffect::Strike {
+                        damage_per_rank: 120,
+                        radius: 10.0,
+                    },
+                ),
+                skill(
+                    "Fair Wind",
+                    600,
+                    SkillEffect::Tailwind {
+                        percent_per_rank: 20,
+                        radius: 6.0,
+                        ticks: 80,
+                    },
+                ),
+                skill(
+                    "Close Order",
+                    700,
+                    SkillEffect::Fortify {
+                        percent_per_rank: 15,
+                        radius: 6.0,
+                        ticks: 100,
+                    },
+                ),
+                skill(
+                    "Signal Escort",
+                    800,
+                    SkillEffect::Summon {
+                        creep: 0,
+                        count_per_rank: 2,
+                    },
+                ),
+                skill(
+                    "Ramming Speed",
+                    300,
+                    SkillEffect::Sprint {
+                        percent_per_rank: 40,
+                        ticks: 30,
+                    },
+                ),
+                skill("Careen", 1200, SkillEffect::Repair { hp_per_rank: 200 }),
+                skill(
+                    "Thunder Volley",
+                    500,
+                    SkillEffect::Salvo {
+                        damage_per_rank: 70,
+                        radius: 6.0,
+                    },
+                ),
+                skill(
+                    "Sea Anchor",
+                    600,
+                    SkillEffect::Snare {
+                        percent_per_rank: 30,
+                        radius: 7.0,
+                        ticks: 80,
+                    },
+                ),
+                skill(
+                    "Ghost Sail",
+                    900,
+                    SkillEffect::Cloak {
+                        ticks_per_rank: 160,
+                    },
+                ),
+                skill(
+                    "Hellfire",
+                    600,
+                    SkillEffect::Firestorm {
+                        damage_per_rank: 60,
+                        radius: 6.0,
+                        burn_per_rank: 15,
+                        burn_secs: 5,
+                    },
+                ),
+                skill(
+                    "Kraken Grip",
+                    800,
+                    SkillEffect::Bind {
+                        radius: 7.0,
+                        ticks_per_rank: 30,
+                    },
+                ),
+                skill(
+                    "Call the Fleet",
+                    1000,
+                    SkillEffect::Summon {
+                        creep: 1,
+                        count_per_rank: 2,
+                    },
+                ),
+                skill(
+                    "Royal Salute",
+                    500,
+                    SkillEffect::Strike {
+                        damage_per_rank: 300,
+                        radius: 12.0,
+                    },
+                ),
+                skill(
+                    "Powder Keg",
+                    400,
+                    SkillEffect::Scuttle {
+                        damage_per_rank: 400,
+                        radius: 5.5,
+                    },
+                ),
+                skill(
+                    "Plunder",
+                    500,
+                    SkillEffect::Drain {
+                        damage_per_rank: 80,
+                        radius: 5.0,
+                    },
+                ),
+                skill(
+                    "Bastion",
+                    800,
+                    SkillEffect::Fortify {
+                        percent_per_rank: 25,
+                        radius: 7.0,
+                        ticks: 120,
+                    },
+                ),
+                skill(
+                    "Trade Wind",
+                    600,
+                    SkillEffect::Tailwind {
+                        percent_per_rank: 30,
+                        radius: 8.0,
+                        ticks: 100,
+                    },
+                ),
             ],
             // 본진과 항구는 기본 무기와 기본 장비를 팔고 선체를 바꾸어 줍니다. 나머지는 섬의 항구가 팝니다.
             home_stock: Stock {

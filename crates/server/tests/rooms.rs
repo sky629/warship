@@ -439,7 +439,7 @@ fn a_command_is_handled_once_and_its_result_comes_back_in_the_snapshot() {
     let own = kang.last_snapshot().ships[0].own.clone().expect("my ship");
     let ranks: Vec<u8> = own.skills.iter().map(|skill| skill.rank).collect();
     assert_eq!(
-        ranks,
+        ranks[..8],
         [1, 0, 0, 0, 0, 0, 0, 0],
         "the repeated number is ignored"
     );

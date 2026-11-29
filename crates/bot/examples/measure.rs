@@ -1,6 +1,7 @@
 //! 수치의 균형을 재는 도구입니다. 봇끼리 5대5 대전을 한 판 돌리고, 교역선 한 척이 교역만 하는 방을 교역마다 돌립니다.
 //!
 //! 실행: `cargo run -p warship_bot --example measure`
+//! 값을 하나 주면(`... --example measure 8000`) 그 값의 선체끼리의 균형만 잽니다.
 //! 대전에서는 건물이 파괴된 시각, 정해진 시각마다의 레벨과 골드, 대전이 끝난 시각, 배 한 척이 1분에 번 골드를 출력합니다.
 //! 교역에서는 교역마다 배 한 척이 1분에 남긴 이익을 출력합니다. 두 값을 비교해서 교역의 보상을 정합니다.
 //! 마지막으로 봇이 계획을 세우는 Tick만 조금씩 바꾼 대전을 여러 판 돌립니다. 한 진영만 같은 값의 다른 선체를 쓰는 대전으로
@@ -38,6 +39,10 @@ fn team_name(team: Team) -> &'static str {
 }
 
 fn main() {
+    let only: Option<u32> = std::env::args().nth(1).and_then(|price| price.parse().ok());
+    if only.is_some() {
+        return hull_matches(only);
+    }
     let (outcome, tick, per_ship) = battle([None, None], 0, true);
     let tick_hz = Tuning::default().tick_hz;
     println!("{}  end: {outcome:?}", clock(tick, tick_hz));
@@ -48,11 +53,35 @@ fn main() {
         trade_run(TradeId(trade as u16));
     }
 
+    hull_matches(None);
+
+    let mut wins = [0u32; 2];
+    let mut minutes = 0;
+    for stagger in 0..SIDE_MATCHES {
+        let (outcome, tick, _) = battle([None, None], stagger, false);
+        if let Some(warship_rules::Outcome::Victory(team)) = outcome {
+            wins[team.index()] += 1;
+        }
+        minutes += tick / (60 * u64::from(tick_hz));
+    }
+    println!(
+        "sides over {SIDE_MATCHES} matches: red {} blue {}, {} minutes a match",
+        wins[0],
+        wins[1],
+        minutes / SIDE_MATCHES
+    );
+}
+
+/// 같은 값의 선체끼리의 균형을 잽니다. `only`가 있으면 그 값의 선체만 잽니다.
+fn hull_matches(only: Option<u32>) {
     // 한 진영만 봇이 고른 선체를 같은 값의 다른 선체로 바꿉니다. 자리를 바꾼 대전도 돌려서 진영의 차이를 뺍니다.
     let tuning = Tuning::default();
     let fighters = || (0..tuning.hulls.len()).filter(|index| !tuning.hulls[*index].trader);
     for hull in fighters() {
         let price = tuning.hulls[hull].price;
+        if only.is_some_and(|only| only != price) {
+            continue;
+        }
         let Some(first) = fighters().find(|other| tuning.hulls[*other].price == price) else {
             continue;
         };
@@ -75,29 +104,14 @@ fn main() {
             tuning.hulls[hull].name, tuning.hulls[first].name
         );
     }
-
-    let mut wins = [0u32; 2];
-    let mut minutes = 0;
-    for stagger in 0..SIDE_MATCHES {
-        let (outcome, tick, _) = battle([None, None], stagger, false);
-        if let Some(warship_rules::Outcome::Victory(team)) = outcome {
-            wins[team.index()] += 1;
-        }
-        minutes += tick / (60 * u64::from(tick_hz));
-    }
-    println!(
-        "sides over {SIDE_MATCHES} matches: red {} blue {}, {} minutes a match",
-        wins[0],
-        wins[1],
-        minutes / SIDE_MATCHES
-    );
 }
 
-/// 봇이 고른 선체가 `hull`과 같은 값이면 `hull`로 바꿉니다.
+/// 봇이 고른 전투용 선체가 `hull`과 같은 값이면 `hull`로 바꿉니다. 교역하는 봇이 고른 교역선은 그대로 둡니다.
 fn swapped(tuning: &Tuning, command: Command, hull: Option<HullId>) -> Command {
     match (command, hull) {
         (Command::ChangeHull(chosen), Some(hull))
-            if tuning.hull(chosen).price == tuning.hull(hull).price =>
+            if !tuning.hull(chosen).trader
+                && tuning.hull(chosen).price == tuning.hull(hull).price =>
         {
             Command::ChangeHull(hull)
         }

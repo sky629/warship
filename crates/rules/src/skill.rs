@@ -1,6 +1,6 @@
 //! 스킬입니다. 배는 레벨마다 받는 스킬 포인트를 스킬에 넣어서 배우고, 배운 스킬을 쿨다운마다 한 번 씁니다.
 //!
-//! 모든 스킬은 자기 배를 중심으로 일어나므로 표적을 고르지 않습니다. 자기 배에만 주는 효과와, 가까이에 있는 배에 주는 효과가 있습니다.
+//! 모든 스킬은 자기 배를 중심으로 일어나므로 표적을 고르지 않습니다. 자기 배에만 주는 효과, 가까이에 있는 배에 주는 효과, 같은 진영의 NPC 배를 부르는 효과가 있습니다.
 //! 배는 지금 선체에 있는 스킬만 배우고 씁니다. 선체를 바꾸면 새 선체에 없는 스킬에 넣은 스킬 포인트가 돌아옵니다.
 
 use crate::command::Refusal;
@@ -59,32 +59,90 @@ pub(crate) fn cast(
         return Err(Refusal::OnCooldown);
     }
     let (team, pos) = (ship.team, ship.pos);
-    if let SkillEffect::Salvo {
+    // 범위 안의 적에게 주는 피해입니다: 단계마다의 피해, 반지름, 건물도 맞는지, 불이 1초마다 주는 단계마다의 피해와 그 초 수, 준 피해로 회복하는 백분율.
+    let blast = match spec.effect {
+        SkillEffect::Salvo {
+            damage_per_rank,
+            radius,
+        } => Some((damage_per_rank, radius, false, (0, 0), 0)),
+        SkillEffect::Drain {
+            damage_per_rank,
+            radius,
+        } => Some((damage_per_rank, radius, false, (0, 0), 100)),
+        SkillEffect::Firestorm {
+            damage_per_rank,
+            radius,
+            burn_per_rank,
+            burn_secs,
+        } => Some((
+            damage_per_rank,
+            radius,
+            false,
+            (burn_per_rank, burn_secs),
+            0,
+        )),
+        SkillEffect::Scuttle {
+            damage_per_rank,
+            radius,
+        } => Some((damage_per_rank, radius, true, (0, 0), 0)),
+        _ => None,
+    };
+    let hostile = |radius: f32, structures: bool| {
+        let targets = world.targets().filter(move |(target, owner, at)| {
+            (structures || !matches!(target, Target::Structure(_)))
+                && owner.is_hostile_to(team)
+                && at.distance(pos) <= radius
+        });
+        targets.map(|(target, _, at)| (target, at.distance(pos)))
+    };
+    let second = u64::from(tuning.tick_hz);
+    let hit = |target, damage, burn_secs: u32, leech_percent| Impact {
+        due: tick + 1,
+        target,
+        damage,
+        by: Some(id),
+        blast: None,
+        burn_ticks: u64::from(burn_secs) * second,
+        snare: None,
+        structure_percent: 100,
+        skip: None,
+        leech_percent,
+    };
+    let mut impacts = Vec::new();
+    if let Some((damage, radius, structures, (burn, secs), leech)) = blast {
+        for (target, _) in hostile(radius, structures) {
+            impacts.push(hit(target, damage * rank, secs, leech));
+            // 불은 1초마다 피해를 줍니다.
+            impacts.extend((1..=u64::from(secs)).map(|sec| Impact {
+                due: tick + 1 + sec * second,
+                ..hit(target, burn * rank, 0, 0)
+            }));
+        }
+    }
+    if let SkillEffect::Strike {
         damage_per_rank,
         radius,
     } = spec.effect
     {
-        let hit: Vec<Target> = world
-            .targets()
-            .filter(|(target, owner, at)| {
-                !matches!(target, Target::Structure(_))
-                    && owner.is_hostile_to(team)
-                    && at.distance(pos) <= radius
-            })
-            .map(|(target, _, _)| target)
-            .collect();
-        world.impacts.extend(hit.into_iter().map(|target| Impact {
-            due: tick + 1,
-            target,
-            damage: damage_per_rank * rank,
-            by: Some(id),
-            blast: None,
-            burn_ticks: 0,
-            snare: None,
-            structure_percent: 100,
-            skip: None,
-            leech_percent: 0,
-        }));
+        let nearest = hostile(radius, true).min_by(|a, b| a.1.total_cmp(&b.1));
+        impacts.extend(nearest.map(|(target, _)| hit(target, damage_per_rank * rank, 0, 0)));
+    }
+    // 자폭한 배는 다음 Tick에 가라앉습니다. 장갑이 가장 두꺼워도 남지 않는 피해입니다.
+    if matches!(spec.effect, SkillEffect::Scuttle { .. }) {
+        let sink = Impact {
+            by: None,
+            ..hit(Target::Ship(id), ship.max_hp(tuning) * 5, 0, 0)
+        };
+        impacts.push(sink);
+    }
+    world.impacts.extend(impacts);
+    if let SkillEffect::Summon {
+        creep,
+        count_per_rank,
+    } = spec.effect
+    {
+        let count = u32::from(count_per_rank) * rank;
+        world.summons.push((team, pos, creep, count));
     }
     // 범위 안의 다른 배에 주는 효과입니다. 아군 수리는 자기 배도 받습니다.
     let near =
@@ -109,6 +167,43 @@ pub(crate) fn cast(
                 enemies.filter(|other| other.team.is_hostile_to(team) && near(other, radius))
             {
                 enemy.slow(percent_per_rank * rank, tick + u64::from(ticks), tick);
+            }
+        }
+        SkillEffect::Bind {
+            radius,
+            ticks_per_rank,
+        } => {
+            let enemies = world.ships.values_mut();
+            for enemy in
+                enemies.filter(|other| other.team.is_hostile_to(team) && near(other, radius))
+            {
+                enemy.slow(100, tick + u64::from(ticks_per_rank * rank), tick);
+            }
+        }
+        SkillEffect::Tailwind {
+            percent_per_rank,
+            radius,
+            ticks,
+        } => {
+            let friends = world.ships.values_mut();
+            for friend in friends.filter(|other| other.team == team && near(other, radius)) {
+                friend.sprint = Some(Boost {
+                    until: tick + u64::from(ticks),
+                    percent: percent_per_rank * rank,
+                });
+            }
+        }
+        SkillEffect::Fortify {
+            percent_per_rank,
+            radius,
+            ticks,
+        } => {
+            let friends = world.ships.values_mut();
+            for friend in friends.filter(|other| other.team == team && near(other, radius)) {
+                friend.brace = Some(Boost {
+                    until: tick + u64::from(ticks),
+                    percent: percent_per_rank * rank,
+                });
             }
         }
         _ => {}
@@ -144,7 +239,15 @@ pub(crate) fn cast(
         SkillEffect::Cloak { .. }
         | SkillEffect::Salvo { .. }
         | SkillEffect::Rally { .. }
-        | SkillEffect::Snare { .. } => {}
+        | SkillEffect::Snare { .. }
+        | SkillEffect::Bind { .. }
+        | SkillEffect::Drain { .. }
+        | SkillEffect::Firestorm { .. }
+        | SkillEffect::Strike { .. }
+        | SkillEffect::Scuttle { .. }
+        | SkillEffect::Tailwind { .. }
+        | SkillEffect::Fortify { .. }
+        | SkillEffect::Summon { .. } => {}
     }
     // 은신은 다른 스킬을 쓰면 끝납니다.
     ship.cloaked_until = match spec.effect {

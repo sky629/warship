@@ -61,6 +61,14 @@ pub(crate) const BRACE: SkillId = SkillId(4);
 pub(crate) const RALLY: SkillId = SkillId(5);
 pub(crate) const SNARE: SkillId = SkillId(6);
 pub(crate) const CLOAK: SkillId = SkillId(7);
+pub(crate) const BIND: SkillId = SkillId(8);
+pub(crate) const DRAIN: SkillId = SkillId(9);
+pub(crate) const FIRESTORM: SkillId = SkillId(10);
+pub(crate) const STRIKE: SkillId = SkillId(11);
+pub(crate) const SCUTTLE: SkillId = SkillId(12);
+pub(crate) const TAILWIND: SkillId = SkillId(13);
+pub(crate) const FORTIFY: SkillId = SkillId(14);
+pub(crate) const SUMMON: SkillId = SkillId(15);
 
 pub(crate) struct Scenario {
     pub sim: Sim,
@@ -87,6 +95,11 @@ impl Scenario {
     /// 4번(`BRACE`)은 20Tick 동안 단계마다 받는 피해 40% 감소, 5번(`RALLY`)은 4타일 안의 같은 진영의 배가 단계마다 HP 60 회복,
     /// 6번(`SNARE`)은 4타일 안의 적의 배가 20Tick 동안 단계마다 속도 40% 감소입니다.
     /// 7번(`CLOAK`)은 단계마다 40Tick 동안 은신입니다.
+    /// 8번(`BIND`)은 4타일 안의 적의 배가 단계마다 20Tick 동안 멈춤, 9번(`DRAIN`)은 4타일 안의 적에 단계마다 피해 30을 주고 그만큼 회복,
+    /// 10번(`FIRESTORM`)은 4타일 안의 적에 단계마다 피해 30을 주고 2초 동안 1초마다 단계마다 피해 5의 불을 붙임, 11번(`STRIKE`)은 8타일 안의 가장 가까운 적 하나에 단계마다 피해 100,
+    /// 12번(`SCUTTLE`)은 4타일 안의 적(건물 포함)에 단계마다 피해 200을 주고 가라앉음,
+    /// 13번(`TAILWIND`)은 4타일 안의 같은 진영의 배가 20Tick 동안 단계마다 속도 50% 증가,
+    /// 14번(`FORTIFY`)은 4타일 안의 같은 진영의 배가 20Tick 동안 단계마다 받는 피해 40% 감소, 15번(`SUMMON`)은 단계마다 NPC 배 두 척을 부름입니다.
     /// 0번 선체는 모든 스킬을 쓰고 교역을 합니다. 1번 선체는 `REPAIR`, `SALVO`, `RELOAD`, `BRACE`만 쓰고 교역을 하지 못합니다.
     pub fn open_sea() -> Scenario {
         Scenario::with_tuning(|_| {})
@@ -310,7 +323,10 @@ fn open_sea_tuning() -> Tuning {
                     0,
                     1000,
                     2,
-                    &[REPAIR, SALVO, SPRINT, RELOAD, BRACE, RALLY, SNARE, CLOAK],
+                    &[
+                        REPAIR, SALVO, SPRINT, RELOAD, BRACE, RALLY, SNARE, CLOAK, BIND, DRAIN,
+                        FIRESTORM, STRIKE, SCUTTLE, TAILWIND, FORTIFY, SUMMON,
+                    ],
                 )
             },
             hull("big hull", 400, 2000, 4, &[REPAIR, SALVO, RELOAD, BRACE]),
@@ -397,6 +413,42 @@ fn open_sea_tuning() -> Tuning {
                 ticks: 20,
             }),
             skill(SkillEffect::Cloak { ticks_per_rank: 40 }),
+            skill(SkillEffect::Bind {
+                radius: 4.0,
+                ticks_per_rank: 20,
+            }),
+            skill(SkillEffect::Drain {
+                damage_per_rank: 30,
+                radius: 4.0,
+            }),
+            skill(SkillEffect::Firestorm {
+                damage_per_rank: 30,
+                radius: 4.0,
+                burn_per_rank: 5,
+                burn_secs: 2,
+            }),
+            skill(SkillEffect::Strike {
+                damage_per_rank: 100,
+                radius: 8.0,
+            }),
+            skill(SkillEffect::Scuttle {
+                damage_per_rank: 200,
+                radius: 4.0,
+            }),
+            skill(SkillEffect::Tailwind {
+                percent_per_rank: 50,
+                radius: 4.0,
+                ticks: 20,
+            }),
+            skill(SkillEffect::Fortify {
+                percent_per_rank: 40,
+                radius: 4.0,
+                ticks: 20,
+            }),
+            skill(SkillEffect::Summon {
+                creep: 0,
+                count_per_rank: 2,
+            }),
         ],
         gear: vec![
             gear(GearEffect::Planking { max_hp: 300 }),

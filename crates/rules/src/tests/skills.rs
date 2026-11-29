@@ -1,4 +1,7 @@
-use super::support::{BIG_HULL, BRACE, GUN, RELOAD, REPAIR, SALVO, SPRINT, Scenario, assert_close};
+use super::support::{
+    BIG_HULL, BIND, BRACE, DRAIN, FIRESTORM, FORTIFY, GUN, RELOAD, REPAIR, SALVO, SCUTTLE, SPRINT,
+    STRIKE, SUMMON, Scenario, TAILWIND, assert_close,
+};
 use crate::command::{Command, Refusal};
 use crate::ids::{ShipId, SkillId, Team};
 use crate::structures::StructureKind;
@@ -60,12 +63,13 @@ fn learning_a_skill_spends_a_point_up_to_the_highest_rank() {
         Some(Refusal::MaxRank)
     );
     assert_eq!(
-        s.command(ship, Command::Learn(SkillId(8))),
+        s.command(ship, Command::Learn(SkillId(99))),
         Some(Refusal::UnknownItem)
     );
 
     let ranks: Vec<u8> = s.ship(ship).skills.iter().map(|skill| skill.rank).collect();
-    assert_eq!(ranks, [2, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(ranks[..2], [2, 0]);
+    assert_eq!(ranks.iter().map(|rank| u32::from(*rank)).sum::<u32>(), 2);
     assert_eq!(s.ship(ship).skill_points(s.sim.tuning()), 1);
 }
 
@@ -246,4 +250,145 @@ fn a_brace_reduces_the_damage_the_ship_takes_for_its_duration() {
 
     s.run_ticks(10);
     assert_eq!(s.ship(ship).hp, 978);
+}
+
+#[test]
+fn a_bind_stops_the_enemy_ships_in_its_radius_for_a_while() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    let enemy = s.ship_at(Team::BLUE, 12.0, 10.0);
+    s.command(ship, Command::Learn(BIND));
+    s.sail_to(enemy, 12.0, 30.0);
+
+    assert_eq!(s.command(ship, Command::Cast(BIND)), None);
+    s.run_ticks(20);
+    assert_close(s.ship(enemy).pos.y, 10.0);
+
+    s.run_ticks(20);
+    assert!(s.ship(enemy).pos.y > 13.0, "the enemy sails again");
+}
+
+#[test]
+fn a_drain_repairs_the_ship_by_the_damage_it_deals() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    let near = s.ship_at(Team::BLUE, 12.0, 10.0);
+    let also = s.ship_at(Team::BLUE, 10.0, 12.0);
+    s.set_ship_hp(ship, 500);
+    s.command(ship, Command::Learn(DRAIN));
+
+    s.command(ship, Command::Cast(DRAIN));
+    s.run_ticks(1);
+
+    let hp = |id| s.ship(id).hp;
+    assert_eq!((hp(near), hp(also), hp(ship)), (970, 970, 560));
+}
+
+#[test]
+fn a_firestorm_hurts_and_burns_the_enemy_ships_in_its_radius() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    let enemy = s.ship_at(Team::BLUE, 12.0, 10.0);
+    s.command(ship, Command::Learn(FIRESTORM));
+
+    s.command(ship, Command::Cast(FIRESTORM));
+    s.run_ticks(1);
+
+    assert_eq!(s.ship(enemy).hp, 970);
+    assert!(s.ship(enemy).burning(s.sim.tick()));
+    s.run_ticks(60);
+    assert_eq!(
+        s.ship(enemy).hp,
+        960,
+        "the fire takes 5 a second for 2 seconds"
+    );
+    assert!(!s.ship(enemy).burning(s.sim.tick()));
+}
+
+#[test]
+fn a_strike_hits_only_the_nearest_enemy_and_reaches_a_structure() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    let far = s.ship_at(Team::BLUE, 17.0, 10.0);
+    let tower = s.tower_at(Team::BLUE, 10.0, 15.0);
+    let out = s.ship_at(Team::BLUE, 19.0, 10.0);
+    s.command(ship, Command::Learn(STRIKE));
+
+    s.command(ship, Command::Cast(STRIKE));
+    s.run_ticks(1);
+
+    let hp = |id| s.ship(id).hp;
+    assert_eq!(s.sim.structure(tower).map(|tower| tower.hp), Some(900));
+    assert_eq!((hp(far), hp(out)), (1000, 1000));
+}
+
+#[test]
+fn a_scuttle_hurts_everything_hostile_near_and_sinks_the_ship() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 20.0, 20.0);
+    let ally = s.ship_at(Team::RED, 21.0, 20.0);
+    let enemy = s.ship_at(Team::BLUE, 22.0, 20.0);
+    let tower = s.tower_at(Team::BLUE, 20.0, 23.0);
+    s.command(ship, Command::Learn(SCUTTLE));
+
+    assert_eq!(s.command(ship, Command::Cast(SCUTTLE)), None);
+    s.run_ticks(1);
+
+    assert!(!s.ship(ship).is_afloat());
+    assert_eq!(s.ship(ship).deaths, 1);
+    assert_eq!((s.ship(enemy).hp, s.ship(ally).hp), (800, 1000));
+    assert_eq!(s.sim.structure(tower).map(|tower| tower.hp), Some(800));
+    assert_eq!(
+        s.ship(enemy).gold,
+        0,
+        "nobody is paid for a ship that sinks itself"
+    );
+}
+
+#[test]
+fn a_tailwind_and_a_fortify_reach_the_friends_in_their_radius() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    let friend = s.ship_at(Team::RED, 10.0, 13.0);
+    let far = s.ship_at(Team::RED, 10.0, 15.0);
+    let guarded = s.ship_at(Team::RED, 10.0, 8.0);
+    let shooter = s.ship_at(Team::BLUE, 13.0, 8.0);
+    s.set_xp(ship, 100);
+    s.command(ship, Command::Learn(TAILWIND));
+    s.command(ship, Command::Learn(FORTIFY));
+    for id in [friend, far] {
+        s.sail_to(id, 30.0, s.ship(id).pos.y);
+    }
+
+    s.command(ship, Command::Cast(TAILWIND));
+    s.run_ticks(20);
+    // 20Tick 동안 1초에 6타일과 4타일의 속도로 갑니다.
+    assert_close(s.ship(friend).pos.x, 16.0);
+    assert_close(s.ship(far).pos.x, 14.0);
+
+    s.command(ship, Command::Cast(FORTIFY));
+    s.arm(shooter, GUN);
+    s.run_ticks(6);
+    assert_eq!(s.ship(guarded).hp, 994, "a shot of 10 takes 6");
+}
+
+#[test]
+fn a_summon_brings_creeps_of_the_team_beside_the_ship() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    s.set_xp(ship, 100);
+    s.command(ship, Command::Learn(SUMMON));
+    s.command(ship, Command::Learn(SUMMON));
+
+    s.command(ship, Command::Cast(SUMMON));
+    s.run_ticks(1);
+
+    let creeps: Vec<_> = s.sim.creeps().collect();
+    assert_eq!(creeps.len(), 4);
+    assert!(creeps.iter().all(|creep| creep.team == Team::RED));
+    assert!(
+        creeps
+            .iter()
+            .all(|creep| creep.pos.distance(s.ship(ship).pos) < 2.0)
+    );
 }

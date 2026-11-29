@@ -288,6 +288,58 @@ fn skill_text(effect: SkillEffect, tick_hz: u32) -> String {
             "{}초 동안 거리 {radius} 안의 적 배의 속도 단계마다 -{percent_per_rank}%",
             secs(ticks)
         ),
+        SkillEffect::Bind {
+            radius,
+            ticks_per_rank,
+        } => format!(
+            "거리 {radius} 안의 적 배가 단계마다 {:.1}초 동안 움직이지 못함",
+            ticks_per_rank as f32 / tick_hz.max(1) as f32
+        ),
+        SkillEffect::Drain {
+            damage_per_rank,
+            radius,
+        } => format!(
+            "거리 {radius} 안의 적 배와 NPC 배에 단계마다 {damage_per_rank}의 피해, 준 피해만큼 자기 배의 HP 회복"
+        ),
+        SkillEffect::Firestorm {
+            damage_per_rank,
+            radius,
+            burn_per_rank,
+            burn_secs,
+        } => format!(
+            "거리 {radius} 안의 적 배와 NPC 배에 단계마다 {damage_per_rank}의 피해, {burn_secs}초 동안 1초마다 단계마다 {burn_per_rank}의 불 피해"
+        ),
+        SkillEffect::Strike {
+            damage_per_rank,
+            radius,
+        } => format!(
+            "거리 {radius} 안의 가장 가까운 적 하나(건물 포함)에 단계마다 {damage_per_rank}의 피해"
+        ),
+        SkillEffect::Scuttle {
+            damage_per_rank,
+            radius,
+        } => format!(
+            "거리 {radius} 안의 모든 적(건물 포함)에 단계마다 {damage_per_rank}의 피해, 자기 배는 가라앉음"
+        ),
+        SkillEffect::Tailwind {
+            percent_per_rank,
+            radius,
+            ticks,
+        } => format!(
+            "{}초 동안 자기 배와 거리 {radius} 안의 아군 배의 속도 단계마다 +{percent_per_rank}%",
+            secs(ticks)
+        ),
+        SkillEffect::Fortify {
+            percent_per_rank,
+            radius,
+            ticks,
+        } => format!(
+            "{}초 동안 자기 배와 거리 {radius} 안의 아군 배가 받는 피해 단계마다 -{percent_per_rank}%",
+            secs(ticks)
+        ),
+        SkillEffect::Summon { count_per_rank, .. } => format!(
+            "자기 배의 옆에 아군 NPC 배를 단계마다 {count_per_rank}척 부름, 가까운 라인을 따라 적의 본진으로 감"
+        ),
     }
 }
 

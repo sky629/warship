@@ -12,6 +12,7 @@ use warship_protocol::Welcome;
 
 use crate::draw::on_water;
 use crate::net::{CurrentFrame, Net};
+use crate::shop::{ShopOpen, under_cursor};
 
 /// 카메라가 보는 점에서 카메라까지의 방향과 거리입니다. 수면을 약 55도로 내려다봅니다.
 pub const CAMERA_OFFSET: Vec3 = Vec3::new(0.0, 30.0, 21.0);
@@ -66,6 +67,7 @@ pub fn steer_camera(
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     scroll: Res<AccumulatedMouseScroll>,
+    shop: Res<ShopOpen>,
     time: Res<Time<Real>>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut rig: ResMut<Rig>,
@@ -79,7 +81,9 @@ pub fn steer_camera(
     let (_, on_minimap) = minimap_under(&window, welcome);
 
     // 브라우저와 트랙패드는 휠을 픽셀로 알려 줍니다. 칸으로 알려 주는 마우스와 같은 양이 되게 바꿉니다.
+    // 상점 창 위에서 굴린 휠은 상점의 쪽을 넘기므로 화면을 당기지 않습니다.
     match scroll.unit {
+        _ if under_cursor(&window, welcome, &shop) => {}
         MouseScrollUnit::Line => rig.zoom_by(scroll.delta.y),
         MouseScrollUnit::Pixel => rig.zoom_by_pixels(scroll.delta.y),
     }
