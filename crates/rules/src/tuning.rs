@@ -999,8 +999,8 @@ impl Default for Tuning {
                 hull("Brig", 2800, 650, 3.8, 4, &[patch, grape, sail]),
                 hull("Corvette", 2800, 600, 4.6, 4, &[grape, sail, chain, night]),
                 mended(
-                    3,
-                    hull("Schooner", 2800, 560, 4.1, 4, &[patch, rally, sail]),
+                    2,
+                    hull("Schooner", 2800, 540, 4.1, 4, &[patch, rally, sail]),
                 ),
                 armored(
                     12,
@@ -1043,14 +1043,14 @@ impl Default for Tuning {
                 hull(
                     "Privateer",
                     13000,
-                    1300,
+                    1420,
                     4.0,
                     6,
                     &[sail, chain, night, boarding],
                 ),
                 mended(
-                    6,
-                    hull("Commodore", 13000, 1250, 3.3, 6, &[patch, rally, escort]),
+                    4,
+                    hull("Commodore", 13000, 1200, 3.3, 6, &[patch, rally, escort]),
                 ),
                 trader(hull(
                     "East Indiaman",
@@ -1755,7 +1755,7 @@ impl Default for Tuning {
                 ),
                 skill(
                     "Signal Escort",
-                    800,
+                    1400,
                     SkillEffect::Summon {
                         creep: 0,
                         count_per_rank: 2,
