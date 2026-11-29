@@ -5,7 +5,7 @@ use crate::ids::{GearId, HullId, RecipeId, ShipId, SkillId, SupplyId, WeaponId};
 use crate::ship::{Boost, Item, Mount, Ship};
 use crate::structures::StructureKind;
 use crate::trade;
-use crate::tuning::{Stock, SupplyEffect, Tuning};
+use crate::tuning::{Recipe, Stock, SupplyEffect, Tuning};
 use crate::world::World;
 
 /// 상점에서 사는 것 하나입니다.
@@ -253,37 +253,92 @@ pub(crate) fn sell(
     Ok(())
 }
 
-/// 재료 무기를 결과 무기 하나로 바꿉니다. 결과 무기는 재료가 있던 칸 가운데 가장 앞의 칸에 달리고, 바로 쏠 수 있습니다.
+/// 조합 하나를 끝내는 데 드는 골드와, 재료로 쓰는 칸입니다.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Assembly {
+    pub cost: u32,
+    pub slots: Vec<usize>,
+}
+
+/// `recipe`번 조합을 끝내는 방법입니다. 칸(`held`)에 달린 재료는 그대로 쓰고, 없는 재료는 그 값을 더합니다.
+/// 없는 재료가 상점에서 파는 무기이면 `sold`가 주는 값이고, 조합하는 무기이면 그 조합을 같은 방법으로 셉니다.
+/// 구할 수 없는 재료가 있으면 `None`입니다.
+pub fn assembly(
+    recipes: &[Recipe],
+    sold: &impl Fn(WeaponId) -> Option<u32>,
+    recipe: RecipeId,
+    held: &[Option<WeaponId>],
+) -> Option<Assembly> {
+    let mut plan = Assembly {
+        cost: 0,
+        slots: Vec::new(),
+    };
+    let recipe = recipes.get(usize::from(recipe.0))?;
+    add_recipe(recipes, sold, recipe, held, &mut plan, recipes.len())?;
+    Some(plan)
+}
+
+/// 조합의 값과 그 재료를 마련하는 값을 `plan`에 더합니다. `depth`는 더 들어갈 수 있는 조합의 단계입니다.
+fn add_recipe(
+    recipes: &[Recipe],
+    sold: &impl Fn(WeaponId) -> Option<u32>,
+    recipe: &Recipe,
+    held: &[Option<WeaponId>],
+    plan: &mut Assembly,
+    depth: usize,
+) -> Option<()> {
+    plan.cost += recipe.price;
+    for &part in &recipe.parts {
+        // 아직 고르지 않은 칸 가운데 그 무기가 달린 칸을 고릅니다.
+        let slot =
+            (0..held.len()).find(|slot| !plan.slots.contains(slot) && held[*slot] == Some(part));
+        if let Some(slot) = slot {
+            plan.slots.push(slot);
+        } else if let Some(price) = sold(part) {
+            plan.cost += price;
+        } else {
+            let inner = recipes.iter().find(|recipe| recipe.result == part)?;
+            add_recipe(recipes, sold, inner, held, plan, depth.checked_sub(1)?)?;
+        }
+    }
+    Some(())
+}
+
+/// 재료 무기를 결과 무기 하나로 바꿉니다. 칸에 없는 재료는 그 값을 함께 내고 삽니다.
+/// 결과 무기는 재료가 있던 칸 가운데 가장 앞의 칸에 달리고, 재료가 하나도 없었으면 첫 빈 칸에 달립니다. 바로 쏠 수 있습니다.
 pub(crate) fn combine(
     world: &mut World,
     tuning: &Tuning,
     id: ShipId,
     recipe: RecipeId,
 ) -> Result<(), Refusal> {
-    let spec = tuning.recipes.get(usize::from(recipe.0));
-    let spec = spec.ok_or(Refusal::UnknownItem)?;
-    let ship = buyer(world, tuning, id, Ware::Recipe(recipe))?;
-    let recipe = spec;
-    // 재료마다 아직 고르지 않은 칸 가운데 그 무기가 달린 칸을 고릅니다.
-    let mut slots: Vec<usize> = Vec::new();
-    for part in &recipe.parts {
-        let holds = |slot: &usize| {
-            let held = ship.mounts[*slot].and_then(|mount| mount.weapon());
-            !slots.contains(slot) && held == Some(*part)
-        };
-        let slot = (0..ship.mounts.len()).find(holds);
-        slots.push(slot.ok_or(Refusal::MissingParts)?);
+    if tuning.recipes.get(usize::from(recipe.0)).is_none() {
+        return Err(Refusal::UnknownItem);
     }
-    if ship.gold < recipe.price {
+    let ship = buyer(world, tuning, id, Ware::Recipe(recipe))?;
+    let held: Vec<Option<WeaponId>> = ship
+        .mounts
+        .iter()
+        .map(|mount| mount.and_then(|mount| mount.weapon()))
+        .collect();
+    let sold = |weapon: WeaponId| {
+        let spec = tuning.weapons.get(usize::from(weapon.0))?;
+        spec.buyable.then_some(spec.price)
+    };
+    let plan = assembly(&tuning.recipes, &sold, recipe, &held).ok_or(Refusal::MissingParts)?;
+    let usable = tuning.hull(ship.hull).mounts;
+    let free = (0..usable).find(|slot| ship.mounts[*slot].is_none());
+    let place = plan.slots.iter().copied().min().or(free);
+    let place = place.ok_or(Refusal::NoFreeMount)?;
+    if ship.gold < plan.cost {
         return Err(Refusal::NotEnoughGold);
     }
-    ship.gold -= recipe.price;
-    for slot in &slots {
+    ship.gold -= plan.cost;
+    for slot in &plan.slots {
         ship.mounts[*slot] = None;
     }
-    if let Some(first) = slots.into_iter().min() {
-        ship.mounts[first] = Some(Mount::new(Item::Weapon(recipe.result)));
-    }
+    let result = tuning.recipes[usize::from(recipe.0)].result;
+    ship.mounts[place] = Some(Mount::new(Item::Weapon(result)));
     Ok(())
 }
 

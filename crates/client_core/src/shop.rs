@@ -3,7 +3,8 @@
 //! 자기 진영의 상점(본진과 항구)은 탭이 셋입니다: 무기와 장비(`Armory`), 선체(`Shipyard`), 교역(`Trade`).
 //! 어느 진영의 것도 아닌 항구는 항구마다 탭이 하나입니다. 줄마다 아이콘, 이름, 짧은 설명, 값이 있습니다.
 
-use warship_protocol::{Welcome, WireCommand, WireShop, WireShot, WireStructureKind};
+use warship_protocol::{Welcome, WireCommand, WireItem, WireShop, WireShot, WireStructureKind};
+use warship_rules::{Recipe, RecipeId, WeaponId, assembly};
 
 use crate::assets::{Icon, IconKind};
 use crate::hud::skill_detail;
@@ -45,7 +46,28 @@ impl ShopTab {
 }
 
 /// 상점 창의 탭을 왼쪽부터 차례로 만듭니다. 줄이 없는 탭은 만들지 않습니다.
-pub fn shop_tabs(welcome: &Welcome) -> Vec<ShopTab> {
+/// `held`는 내 배의 칸의 아이템입니다. 조합의 줄의 값은 칸에 없는 재료의 값을 더한 값입니다.
+pub fn shop_tabs(welcome: &Welcome, held: &[Option<WireItem>]) -> Vec<ShopTab> {
+    let held: Vec<Option<WeaponId>> = held
+        .iter()
+        .map(|item| match item {
+            Some(WireItem::Weapon(weapon)) => Some(WeaponId(*weapon)),
+            _ => None,
+        })
+        .collect();
+    let recipes: Vec<Recipe> = welcome
+        .recipes
+        .iter()
+        .map(|recipe| Recipe {
+            parts: recipe.parts.iter().copied().map(WeaponId).collect(),
+            result: WeaponId(recipe.result),
+            price: recipe.price,
+        })
+        .collect();
+    let sold = |weapon: WeaponId| {
+        let spec = welcome.weapons.get(usize::from(weapon.0))?;
+        spec.buyable.then_some(spec.price)
+    };
     let weapon_name = |id: u16| {
         let weapon = welcome.weapons.get(usize::from(id));
         weapon.map_or("?", |weapon| weapon.name.as_str())
@@ -158,13 +180,21 @@ pub fn shop_tabs(welcome: &Welcome) -> Vec<ShopTab> {
                 count => format!("{} {count}개", ko(weapon_name(part))),
             });
             let result = weapon_name(recipe.result);
+            // 구할 수 없는 재료가 있는 조합은 서버가 거절하므로, 조합의 값만 적습니다.
+            let plan = assembly(&recipes, &sold, RecipeId(index), &held);
+            let cost = plan.map_or(recipe.price, |plan| plan.cost);
             rows.push(ShopRow {
                 icon: Icon::new(IconKind::Weapon, result),
                 name: ko(result).to_string(),
                 note: format!("조합: {}", parts.collect::<Vec<_>>().join(" + ")),
-                detail: weapon_detail(recipe.result),
-                price: recipe.price,
-                cost: Some(recipe.price),
+                detail: format!(
+                    "{}\n지금 필요한 골드 {cost}g: 조합 {}g + 없는 재료 {}g",
+                    weapon_detail(recipe.result),
+                    recipe.price,
+                    cost - recipe.price
+                ),
+                price: cost,
+                cost: Some(cost),
                 order: WireCommand::Combine { recipe: index },
             });
         }

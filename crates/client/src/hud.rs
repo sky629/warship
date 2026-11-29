@@ -442,7 +442,7 @@ fn refusal_text(refusal: WireRefusal) -> &'static str {
         WireRefusal::OnCooldown => "아직 다시 쓸 수 없습니다",
         WireRefusal::NotOnThisHull => "이 선체에는 그 스킬이 없습니다",
         WireRefusal::NotForSale => "그 무기는 팔지 않고 조합으로 만듭니다",
-        WireRefusal::MissingParts => "조합의 재료를 먼저 모두 장착하십시오",
+        WireRefusal::MissingParts => "이 조합의 재료 가운데 구할 수 없는 것이 있습니다",
         WireRefusal::NoBaseInRange => "본진의 가까이로 가십시오",
         WireRefusal::NotUsable => "소모품만 사용할 수 있습니다",
         WireRefusal::NotATrader => "교역선만 교역할 수 있습니다",

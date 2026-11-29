@@ -247,6 +247,28 @@ SHOTS = {
     "Grapnel Gun": grapnel(2),
     "Boarding Gun": grapnel(3),
     "Corsair Battery": grapnel(4, 1.25),
+    # 불꽃을 길게 끄는 로켓입니다.
+    "Fire Rockets": [tube("team", -0.2, 0.06, 0.16, 0.06), tube("ember", 0.16, 0.06, 0.32, 0.0), fins("wood", -0.24, -0.06, 0.12)] + flame(-0.22, 0.07, 0.4),
+    # 작은 알 세 개입니다.
+    "Pepperbox": [ball("team", 0.06, at=(x, 0.0, 0.0)) for x in (0.14, 0.0, -0.14)],
+    # 납작한 머리의 긴 포탄입니다.
+    "Skimming Shot": [tube("team", -0.24, 0.07, 0.1, 0.085), ball("iron", 0.1, at=(0.14, 0.0, 0.0), stretch=1.5), fins("brass", -0.26, -0.1, 0.13)],
+    # 불이 붙은 작은 알입니다.
+    "Flame Swivel": [ball("ember", 0.07), tube("team", -0.22, 0.0, 0.0, 0.06)],
+    # 모난 쇳조각입니다.
+    "Scrap Shot": [ball("iron", 0.06, at=at, stretch=1.6) for at in ((0.07, 0.03, 0.0), (-0.06, -0.03, 0.05))] + [ball("team", 0.045, at=(-0.02, 0.05, -0.06))],
+    # 날개가 달린 폭탄입니다.
+    "Rocket Mortar": round_bomb(0.17, [0.0]) + [fins("wood", -0.36, -0.1, 0.16), tube("ember", -0.44, 0.0, -0.17, 0.06)],
+    # 띠를 두른 큰 포탄 두 발입니다.
+    "Demi-Culverin": [ball("team", 0.15, at=(x, 0.0, 0.0)) for x in (0.17, -0.17)] + [band(x, 0.152, 0.04) for x in (0.17, -0.17)],
+    # 띠를 두른 작은 포탄입니다.
+    "Minion": [ball("team", 0.12), tube("brass", -0.015, 0.123, 0.015, 0.123)],
+    # 발이 넓은 짧은 갈고리입니다.
+    "Boarding Carronade": [tube("iron", -0.1, 0.04, 0.14, 0.04), tube("wood", -0.4, 0.012, -0.1, 0.012), fins("team", -0.04, 0.16, 0.24, 3)],
+    # 큰 막대탄입니다.
+    "Dismaster": bar_shot(0.11, 0.19) + [tube("iron", -0.03, 0.05, 0.03, 0.05)],
+    # 쇠 띠를 두 줄 두른 돌 포탄입니다.
+    "Breaching Culverin": rock(0.16) + [tube("iron", x - 0.015, 0.165, x + 0.015, 0.165) for x in (-0.07, 0.07)],
 }
 
 

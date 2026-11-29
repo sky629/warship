@@ -7,7 +7,9 @@ use super::support::{
 use crate::command::{Command, Refusal};
 use crate::ids::{GearId, HullId, RecipeId, ShipId, Team, WeaponId};
 use crate::ship::Item;
+use crate::shop::assembly;
 use crate::structures::StructureKind;
+use crate::tuning::Recipe;
 
 fn customer() -> (Scenario, ShipId) {
     let mut s = Scenario::open_sea();
@@ -193,14 +195,24 @@ fn two_guns_and_the_recipe_price_become_one_big_gun_in_the_first_of_their_mounts
 }
 
 #[test]
-fn a_recipe_is_refused_without_its_parts_or_its_price_and_its_result_is_not_for_sale() {
+fn a_recipe_buys_the_parts_the_ship_does_not_hold() {
+    // 포 하나가 100골드이고 조합의 값이 50골드입니다.
     let (mut s, ship) = customer();
     s.command(ship, Command::Buy(GUN));
-    assert_eq!(
-        s.command(ship, Command::Combine(TWIN_GUNS)),
-        Some(Refusal::MissingParts),
-        "one gun is not two"
-    );
+    let gold = s.ship(ship).gold;
+    assert_eq!(s.command(ship, Command::Combine(TWIN_GUNS)), None);
+    assert_eq!(weapons(&s, ship)[..2], [Some(BIG_GUN), None]);
+    assert_eq!(s.ship(ship).gold, gold - 150, "one gun and the recipe");
+
+    // 재료가 하나도 없으면 둘을 모두 사고, 결과는 첫 빈 칸에 달립니다.
+    assert_eq!(s.command(ship, Command::Combine(TWIN_GUNS)), None);
+    assert_eq!(weapons(&s, ship)[..2], [Some(BIG_GUN), Some(BIG_GUN)]);
+    assert_eq!(s.ship(ship).gold, gold - 150 - 250);
+}
+
+#[test]
+fn a_recipe_is_refused_without_the_gold_or_a_mount_and_its_result_is_not_for_sale() {
+    let (mut s, ship) = customer();
     assert_eq!(
         s.command(ship, Command::Combine(RecipeId(9))),
         Some(Refusal::UnknownItem)
@@ -211,10 +223,47 @@ fn a_recipe_is_refused_without_its_parts_or_its_price_and_its_result_is_not_for_
     );
 
     s.command(ship, Command::Buy(GUN));
-    s.set_gold(ship, 49);
+    s.set_gold(ship, 149);
     assert_eq!(
         s.command(ship, Command::Combine(TWIN_GUNS)),
-        Some(Refusal::NotEnoughGold)
+        Some(Refusal::NotEnoughGold),
+        "the missing gun costs 100 and the recipe 50"
     );
-    assert_eq!(weapons(&s, ship)[..2], [Some(GUN), Some(GUN)]);
+    assert_eq!(weapons(&s, ship)[..2], [Some(GUN), None]);
+    assert_eq!(s.ship(ship).gold, 149);
+
+    // 칸이 모두 찼고 재료가 하나도 없으면 결과를 달 칸이 없습니다.
+    let (mut s, ship) = customer();
+    let mounts = s.sim.tuning().hull(s.ship(ship).hull).mounts;
+    for _ in 0..mounts {
+        s.command(ship, Command::Buy(LONG_GUN));
+    }
+    assert_eq!(
+        s.command(ship, Command::Combine(TWIN_GUNS)),
+        Some(Refusal::NoFreeMount)
+    );
+}
+
+#[test]
+fn an_assembly_counts_the_parts_of_a_missing_part_that_is_itself_combined() {
+    // 0번 무기는 100골드에 팔고, 1번은 0번 둘로, 2번은 1번 둘로 조합합니다.
+    let recipe = |part, result, price| Recipe {
+        parts: vec![WeaponId(part), WeaponId(part)],
+        result: WeaponId(result),
+        price,
+    };
+    let recipes = [recipe(0, 1, 50), recipe(1, 2, 80)];
+    let sold = |weapon: WeaponId| (weapon == WeaponId(0)).then_some(100);
+    let plan = |held: &[Option<WeaponId>]| assembly(&recipes, &sold, RecipeId(1), held);
+
+    let nothing = plan(&[None, None]).unwrap();
+    assert_eq!((nothing.cost, nothing.slots), (80 + 2 * (50 + 200), vec![]));
+
+    // 1번 하나와 0번 하나를 달고 있으면, 나머지 1번의 조합 값과 0번 하나의 값만 냅니다.
+    let some = plan(&[Some(WeaponId(0)), None, Some(WeaponId(1))]).unwrap();
+    assert_eq!((some.cost, some.slots), (80 + 50 + 100, vec![2, 0]));
+
+    // 팔지도 않고 조합도 없는 재료는 구할 수 없습니다.
+    let odd = [recipe(7, 1, 50)];
+    assert_eq!(assembly(&odd, &sold, RecipeId(0), &[None]), None);
 }

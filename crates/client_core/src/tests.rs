@@ -653,7 +653,7 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
         },
     ];
 
-    let tabs = shop_tabs(&welcome);
+    let tabs = shop_tabs(&welcome, &[]);
 
     // 자기 진영의 상점은 탭이 셋이고, 항구는 파는 것이 있는 항구만 탭이 됩니다.
     let titles: Vec<(&str, usize)> = tabs
@@ -677,7 +677,7 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
             row("mortar", "피해 10, 사거리 5, 0.5초", 400),
             row("planks", "HP +250", 200),
             row("kit", "HP +200, 1회용", 80),
-            row("twin", "조합: gun 2개", 150),
+            row("twin", "조합: gun 2개", 350),
         ]
     );
     assert_eq!(
@@ -726,15 +726,26 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
             Some(400),
             Some(200),
             Some(80),
-            Some(150),
+            Some(350),
             None,
             None,
             Some(60),
             Some(220)
         ]
     );
-    // 무기와 조합의 줄은 무기의 수치를, 선체의 줄은 스킬을 설명합니다.
-    assert_eq!(tabs[0].rows[4].detail, "피해 10, 사거리 5, 재장전 0.5초");
+    // 무기와 조합의 줄은 무기의 수치를, 선체의 줄은 스킬을 설명합니다. 조합의 줄은 지금 필요한 골드도 적습니다.
+    assert_eq!(
+        tabs[0].rows[4].detail,
+        "피해 10, 사거리 5, 재장전 0.5초\n지금 필요한 골드 350g: 조합 150g + 없는 재료 200g"
+    );
+    // 재료를 달고 있으면 그 재료의 값은 들지 않습니다.
+    let holding = [Some(WireItem::Gear(0)), Some(WireItem::Weapon(0))];
+    let twin = &shop_tabs(&welcome, &holding)[0].rows[4];
+    assert_eq!((twin.price, twin.cost), (250, Some(250)));
+    assert_eq!(
+        twin.detail,
+        "피해 10, 사거리 5, 재장전 0.5초\n지금 필요한 골드 250g: 조합 150g + 없는 재료 100g"
+    );
     assert_eq!(tabs[1].rows[0].detail, "skill: effect. 재사용 5초");
     // 아이콘은 종류와 이름으로 정해집니다. 조합의 아이콘은 결과 무기의 아이콘입니다.
     let icons: Vec<String> = tabs

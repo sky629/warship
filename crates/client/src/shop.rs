@@ -8,7 +8,7 @@
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use warship_client_core::{ShopTab, ShopWindow, first_tab, ko, shop_tabs, shops_near};
-use warship_protocol::Welcome;
+use warship_protocol::{Welcome, WireItem};
 
 use crate::net::{CurrentFrame, Net};
 use crate::ui::{self, BAD, DIM, GOLD, GOOD, LIT, Panel, SLOT, TEXT, words};
@@ -39,25 +39,34 @@ pub fn setup(mut commands: Commands) {
     ));
 }
 
-/// 상점 창이 열려 있으면 그 탭들과 이 창에서의 자리입니다.
+/// 내 배의 칸의 아이템입니다. 내 배가 없으면 비어 있습니다.
+fn held(frame: &CurrentFrame) -> &[Option<WireItem>] {
+    let me = frame.0.as_ref().and_then(|frame| frame.me.as_ref());
+    me.map_or(&[], |me| &me.mounts)
+}
+
+/// 상점 창이 열려 있으면 그 탭들과 이 창에서의 자리입니다. `held`는 내 배의 칸의 아이템입니다.
 fn open_shop(
     window: &Window,
     welcome: &Welcome,
     open: &ShopOpen,
+    held: &[Option<WireItem>],
 ) -> Option<(Vec<ShopTab>, ShopWindow)> {
     open.open.then(|| {
-        let tabs = shop_tabs(welcome);
+        let tabs = shop_tabs(welcome, held);
         let tab = tabs.get(open.tab);
         let rows = tab.map_or(0, |tab| tab.rows.len());
         let lines = tab.map_or(0, ShopTab::detail_lines);
-        let shop = ShopWindow::in_window(window.width(), tabs.len(), rows, lines);
+        let shop =
+            ShopWindow::in_window((window.width(), window.height()), tabs.len(), rows, lines);
         (tabs, shop)
     })
 }
 
 /// 커서가 열려 있는 상점 창 위에 있는지입니다.
 pub fn under_cursor(window: &Window, welcome: &Welcome, open: &ShopOpen) -> bool {
-    let shop = open_shop(window, welcome, open).map(|(_, shop)| shop);
+    // 창의 자리는 칸의 아이템에 따라 달라지지 않습니다.
+    let shop = open_shop(window, welcome, open, &[]).map(|(_, shop)| shop);
     let cursor = window.cursor_position();
     shop.zip(cursor)
         .is_some_and(|(shop, cursor)| shop.covers((cursor.x, cursor.y)))
@@ -79,12 +88,12 @@ pub fn use_shop(
         open.open = !open.open;
         // 창을 열 때는 내 배가 있는 상점의 탭을 엽니다.
         let near = frame.0.as_ref().map(|frame| shops_near(&welcome, frame));
-        open.tab = first_tab(&shop_tabs(&welcome), &near.unwrap_or_default());
+        open.tab = first_tab(&shop_tabs(&welcome, &[]), &near.unwrap_or_default());
     }
     if !mouse.just_pressed(MouseButton::Left) {
         return;
     }
-    let shop = open_shop(&window, &welcome, &open);
+    let shop = open_shop(&window, &welcome, &open, held(&frame));
     let (Some((tabs, shop)), Some(cursor)) = (shop, window.cursor_position()) else {
         return;
     };
@@ -112,7 +121,8 @@ pub fn show_shop(
     let (root, mut node) = root.into_inner();
     commands.entity(root).despawn_children();
     let welcome = net.as_ref().and_then(|net| net.session.welcome());
-    let shown = welcome.and_then(|welcome| Some((welcome, open_shop(&window, welcome, &open)?)));
+    let shown = welcome
+        .and_then(|welcome| Some((welcome, open_shop(&window, welcome, &open, held(&frame))?)));
     let Some((welcome, (tabs, shop))) = shown else {
         node.display = Display::None;
         return;

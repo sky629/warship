@@ -62,7 +62,7 @@ pub enum Refusal {
     NotOnThisHull,
     /// 상점에서 바로 살 수 없는 무기입니다. 조합으로 얻습니다.
     NotForSale,
-    /// 조합의 재료 무기를 모두 달고 있지 않습니다.
+    /// 조합의 재료 가운데 달고 있지도 않고 구할 수도 없는 무기가 있습니다.
     MissingParts,
     /// 자기 진영의 본진이 가까이에 없습니다.
     NoBaseInRange,

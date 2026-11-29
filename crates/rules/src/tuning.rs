@@ -1241,6 +1241,83 @@ impl Default for Tuning {
                         gun("Corsair Battery", 120, 5.5, 30, 14.0, Hits::ShipsOnly),
                     ),
                 ),
+                // 종류가 다른 무기 둘을 조합하는 무기입니다. 한 재료의 사거리나 재장전에 다른 재료의 공격 방식을 얹습니다.
+                made(
+                    1000,
+                    with(
+                        Shot::Fire {
+                            damage_per_sec: 12,
+                            secs: 5,
+                        },
+                        gun("Fire Rockets", 35, 9.5, 45, 16.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(300, gun("Pepperbox", 6, 4.5, 3, 18.0, both)),
+                made(
+                    900,
+                    with(
+                        Shot::Skip {
+                            jumps: 1,
+                            reach: 3.5,
+                        },
+                        gun("Skimming Shot", 40, 11.0, 28, 12.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    650,
+                    with(
+                        Shot::Fire {
+                            damage_per_sec: 4,
+                            secs: 3,
+                        },
+                        gun("Flame Swivel", 6, 4.0, 6, 18.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    600,
+                    with(
+                        Shot::Snare {
+                            percent: 15,
+                            ticks: 20,
+                        },
+                        gun("Scrap Shot", 5, 4.0, 4, 18.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    1100,
+                    with(
+                        Shot::Bomb { radius: 2.5 },
+                        gun("Rocket Mortar", 85, 11.0, 50, 12.0, both),
+                    ),
+                ),
+                made(1500, gun("Demi-Culverin", 125, 8.0, 30, 14.0, both)),
+                made(200, gun("Minion", 30, 5.5, 26, 14.0, both)),
+                made(
+                    900,
+                    with(
+                        Shot::Leech { percent: 25 },
+                        gun("Boarding Carronade", 60, 3.5, 36, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    1200,
+                    with(
+                        Shot::Snare {
+                            percent: 30,
+                            ticks: 50,
+                        },
+                        gun("Dismaster", 70, 7.5, 30, 14.0, Hits::ShipsOnly),
+                    ),
+                ),
+                made(
+                    1100,
+                    with(
+                        Shot::Breach {
+                            structure_percent: 250,
+                        },
+                        gun("Breaching Culverin", 70, 8.0, 36, 13.0, both),
+                    ),
+                ),
             ],
             recipes: vec![
                 recipe([0, 0], 5, 150),
@@ -1278,6 +1355,17 @@ impl Default for Tuning {
                 recipe([32, 3], 46, 150),
                 recipe([47, 47], 48, 200),
                 recipe([48, 48], 49, 300),
+                recipe([11, 9], 50, 200),
+                recipe([1, 15], 51, 90),
+                recipe([2, 32], 52, 200),
+                recipe([1, 9], 53, 150),
+                recipe([1, 16], 54, 150),
+                recipe([4, 11], 55, 250),
+                recipe([10, 18], 56, 250),
+                recipe([0, 15], 57, 40),
+                recipe([47, 3], 58, 200),
+                recipe([18, 16], 59, 200),
+                recipe([10, 17], 60, 200),
             ],
             supplies: vec![
                 supply("Repair Kit", 80, SupplyEffect::Repair { hp: 200 }),
@@ -1367,7 +1455,7 @@ impl Default for Tuning {
                 weapons: [15, 0, 1, 3, 16].map(WeaponId).to_vec(),
                 gear: vec![GearId(0), GearId(1)],
                 supplies: supplies.clone(),
-                recipes: [0, 1, 2, 6, 7, 10, 14, 15, 23, 24, 30]
+                recipes: [0, 1, 2, 6, 7, 10, 14, 15, 23, 24, 30, 36, 39, 42]
                     .map(RecipeId)
                     .to_vec(),
                 hulls: true,
@@ -1487,7 +1575,7 @@ impl Default for Tuning {
                         // 건물을 부수는 포를 팝니다.
                         stock: Stock {
                             weapons: vec![WeaponId(17)],
-                            recipes: [16, 17, 31].map(RecipeId).to_vec(),
+                            recipes: [16, 17, 31, 45].map(RecipeId).to_vec(),
                             hire: true,
                             ..Stock::default()
                         },
@@ -1498,7 +1586,7 @@ impl Default for Tuning {
                         // 튕기는 포를 팝니다.
                         stock: Stock {
                             weapons: vec![WeaponId(32)],
-                            recipes: [20, 21, 32].map(RecipeId).to_vec(),
+                            recipes: [20, 21, 32, 37].map(RecipeId).to_vec(),
                             hire: true,
                             ..Stock::default()
                         },
@@ -1508,9 +1596,12 @@ impl Default for Tuning {
                         pos: Vec2::new(48.0, 36.0),
                         stock: Stock {
                             weapons: [2, 4, 9, 10, 11, 18].map(WeaponId).to_vec(),
-                            recipes: [3, 4, 5, 8, 9, 11, 12, 13, 18, 19, 25, 26, 27, 29]
-                                .map(RecipeId)
-                                .to_vec(),
+                            recipes: [
+                                3, 4, 5, 8, 9, 11, 12, 13, 18, 19, 25, 26, 27, 29, 35, 38, 40, 41,
+                                44,
+                            ]
+                            .map(RecipeId)
+                            .to_vec(),
                             ..Stock::default()
                         },
                     },
@@ -1521,7 +1612,7 @@ impl Default for Tuning {
                             weapons: vec![WeaponId(35), WeaponId(47)],
                             gear: vec![GearId(2), GearId(3)],
                             supplies: supplies.clone(),
-                            recipes: [22, 28, 33, 34].map(RecipeId).to_vec(),
+                            recipes: [22, 28, 33, 34, 43].map(RecipeId).to_vec(),
                             ..Stock::default()
                         },
                     },

@@ -117,9 +117,9 @@ impl Minimap {
     }
 }
 
-/// 창의 왼쪽 위에 놓이는 상점 창의 자리(픽셀)입니다. 위에서부터 탭 줄, 열린 탭의 줄(두 열), 커서 아래의 줄을 설명하는 줄입니다.
+/// 창의 왼쪽 위에 놓이는 상점 창의 자리(픽셀)입니다. 위에서부터 탭 줄, 열린 탭의 줄(여러 열), 커서 아래의 줄을 설명하는 줄입니다.
 /// 이 내용의 둘레에 테두리의 자리가 있습니다.
-/// 탭의 너비, 줄의 높이, 열의 너비가 모두 같아서, 커서의 자리로 탭과 줄을 찾습니다. 줄은 첫 열을 위에서부터 채우고 둘째 열로 이어집니다.
+/// 탭의 너비, 줄의 높이, 열의 너비가 모두 같아서, 커서의 자리로 탭과 줄을 찾습니다. 줄은 첫 열을 위에서부터 채우고 다음 열로 이어집니다.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShopWindow {
     pub left: f32,
@@ -149,24 +149,32 @@ impl ShopWindow {
     pub const MARGIN: f32 = 10.0;
     /// 창의 위쪽 가장자리와 상점 창 사이의 간격입니다. 맨 위의 상태 막대와 안내 줄을 가리지 않습니다.
     pub const TOP: f32 = 60.0;
+    /// 열의 수의 한도입니다.
+    pub const MAX_COLUMNS: usize = 3;
 
-    /// 너비가 `window_width`인 창에서, 탭이 `tabs`개이고 열린 탭의 줄이 `rows`개이고 설명이 `footer_lines`줄인 상점 창의 자리입니다.
-    /// 창이 두 열을 놓기에 좁으면 한 열로 놓습니다.
+    /// 너비와 높이가 `window`인 창에서, 탭이 `tabs`개이고 열린 탭의 줄이 `rows`개이고 설명이 `footer_lines`줄인 상점 창의 자리입니다.
+    /// 창의 너비에 들어가는 만큼만 열을 놓습니다. 보통은 두 열이고, 두 열로는 아래쪽의 칸 줄을 가릴 때 열을 늘립니다.
     pub fn in_window(
-        window_width: f32,
+        window: (f32, f32),
         tabs: usize,
         rows: usize,
         footer_lines: usize,
     ) -> ShopWindow {
-        let fits = window_width >= (Self::COLUMN + Self::MARGIN + Self::FRAME) * 2.0;
-        ShopWindow {
+        let room = (window.0 - (Self::MARGIN + Self::FRAME) * 2.0) / Self::COLUMN;
+        let widest = (room as usize).clamp(1, Self::MAX_COLUMNS);
+        let with = |columns| ShopWindow {
             left: Self::MARGIN,
             top: Self::TOP,
             tabs,
             rows,
-            columns: if fits { 2 } else { 1 },
+            columns,
             footer_lines,
-        }
+        };
+        let floor = window.1 - MountBar::LIFT;
+        let fitting = (widest.min(2)..=widest)
+            .map(with)
+            .find(|shop| shop.top + shop.height() <= floor);
+        fitting.unwrap_or(with(widest))
     }
 
     /// 테두리의 자리를 뺀 내용의 너비입니다.
@@ -406,7 +414,7 @@ mod tests {
     #[test]
     fn the_shop_window_has_tabs_two_columns_and_finds_what_is_under_the_cursor() {
         // 탭이 넷이고, 열린 탭의 다섯 줄이 첫 열에 셋, 둘째 열에 둘 놓입니다. 내용은 테두리의 자리(8)만큼 안쪽에 있습니다.
-        let shop = ShopWindow::in_window(1000.0, 4, 5, 1);
+        let shop = ShopWindow::in_window((1000.0, 700.0), 4, 5, 1);
         assert_eq!((shop.left, shop.top), (10.0, 60.0));
         assert_eq!((shop.width(), shop.height()), (716.0, 188.0));
         assert_eq!(shop.tab_width(), 175.0);
@@ -446,10 +454,26 @@ mod tests {
     }
 
     #[test]
-    fn a_narrow_window_gets_the_shop_in_one_column() {
-        assert_eq!(ShopWindow::in_window(736.0, 4, 5, 1).columns, 2);
+    fn a_long_tab_gets_a_third_column_when_two_would_cover_the_mounts_and_the_window_is_wide() {
+        // 높이 753의 창에서 칸 줄의 위쪽은 587입니다. 25줄을 두 열로 놓으면 상점 창의 아래쪽이 648입니다.
+        let shop = ShopWindow::in_window((1200.0, 753.0), 7, 25, 1);
+        assert_eq!(shop.columns, 3);
+        assert_eq!(shop.height(), 28.0 + 9.0 * 40.0 + 24.0 + 16.0);
+        assert_eq!(shop.place(9), (8.0 + 350.0, 8.0 + 28.0));
+        assert_eq!(
+            shop.row_at((10.0 + 8.0 + 700.0 + 5.0, 60.0 + 8.0 + 28.0 + 5.0)),
+            Some(18)
+        );
 
-        let shop = ShopWindow::in_window(735.0, 4, 5, 1);
+        assert_eq!(ShopWindow::in_window((1200.0, 753.0), 7, 20, 1).columns, 2);
+        assert_eq!(ShopWindow::in_window((1085.0, 753.0), 7, 25, 1).columns, 2);
+    }
+
+    #[test]
+    fn a_narrow_window_gets_the_shop_in_one_column() {
+        assert_eq!(ShopWindow::in_window((736.0, 700.0), 4, 5, 1).columns, 2);
+
+        let shop = ShopWindow::in_window((735.0, 700.0), 4, 5, 1);
         assert_eq!(shop.columns, 1);
         assert_eq!((shop.width(), shop.height()), (366.0, 268.0));
         assert_eq!(shop.place(4), (8.0, 196.0));
