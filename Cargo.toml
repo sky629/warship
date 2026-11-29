@@ -62,8 +62,10 @@ unwrap_used = "warn"
 [profile.dev]
 opt-level = 1
 
+# 의존 크레이트에는 디버그 정보를 넣지 않습니다. 빌드 폴더가 작아지고, 이 워크스페이스의 코드의 디버그 정보는 그대로 남습니다.
 [profile.dev.package."*"]
 opt-level = 3
+debug = false
 
 # 웹 배포용 빌드입니다. 크기를 줄이는 쪽으로 최적화합니다.
 # 실행: crates/client에서 `trunk build --release --cargo-profile wasm-release`
