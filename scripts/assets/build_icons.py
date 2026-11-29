@@ -134,6 +134,25 @@ def moon():
     return minus(circle(0.48, 0.5, 0.3), circle(0.6, 0.42, 0.26))
 
 
+def mark(kind):
+    """선체의 아이콘의 오른쪽 위에 놓는 역할의 표시입니다. 방어, 수리, 교역, 가장 큰 배의 것입니다."""
+    cx, cy = 0.83, 0.19
+    if kind == "shield":
+        return polygon([(cx - 0.09, cy - 0.09), (cx + 0.09, cy - 0.09), (cx + 0.09, cy + 0.01), (cx, cy + 0.11), (cx - 0.09, cy + 0.01)])
+    if kind == "plus":
+        return union(box(cx, cy, 0.1, 0.035, 0.01), box(cx, cy, 0.035, 0.1, 0.01))
+    if kind == "coin":
+        return minus(circle(cx, cy, 0.1), box(cx, cy, 0.018, 0.05, 0.01))
+    crown = [(cx - 0.1, cy + 0.08), (cx - 0.1, cy - 0.07), (cx - 0.05, cy), (cx, cy - 0.1), (cx + 0.05, cy), (cx + 0.1, cy - 0.07), (cx + 0.1, cy + 0.08)]
+    return polygon(crown)
+
+
+def marked(shape, kind):
+    """배의 그림에서 표시의 둘레를 비우고 표시를 놓습니다. 돛과 표시가 붙어 보이지 않습니다."""
+    sign = mark(kind)
+    return union(minus(shape, lambda x, y: sign(x, y) - 0.03), sign)
+
+
 def boat(masts, lateen=False):
     """배의 옆모습입니다. 돛대가 `masts`개이고, `lateen`이면 세모꼴 돛입니다."""
     hull = polygon([(0.1, 0.62), (0.9, 0.62), (0.76, 0.8), (0.22, 0.8)])
@@ -257,17 +276,28 @@ ICONS = [
     ("hulls", "sloop", [drawn(boat(1)), drawn(pips(1))]),
     ("hulls", "lugger", [drawn(boat(1, lateen=True)), drawn(pips(1))]),
     ("hulls", "cutter", [drawn(boat(1, lateen=True)), drawn(pips(2))]),
+    ("hulls", "ketch", [drawn(boat(2)), drawn(pips(1))]),
     ("hulls", "brig", [drawn(boat(2)), drawn(pips(2))]),
     ("hulls", "corvette", [drawn(boat(2, lateen=True)), drawn(pips(2))]),
+    ("hulls", "schooner", [drawn(marked(boat(2, lateen=True), "plus")), drawn(pips(2))]),
+    ("hulls", "gunboat", [drawn(marked(boat(1), "shield")), drawn(pips(2))]),
     ("hulls", "frigate", [drawn(boat(2)), drawn(pips(3))]),
-    ("hulls", "tender", [drawn(boat(2)), drawn(pips(3)), game("plus", 0.3)]),
+    ("hulls", "tender", [drawn(marked(boat(2), "plus")), drawn(pips(3))]),
     ("hulls", "xebec", [drawn(boat(3, lateen=True)), drawn(pips(3))]),
-    ("hulls", "merchantman", [drawn(boat(3)), drawn(pips(3)), board("dollar", 0.26)]),
+    ("hulls", "ironside", [drawn(marked(boat(2), "shield")), drawn(pips(3))]),
+    ("hulls", "merchantman", [drawn(marked(boat(3), "coin")), drawn(pips(3))]),
     ("hulls", "galleon", [drawn(boat(3)), drawn(pips(4))]),
-    ("hulls", "bulwark", [drawn(boat(3)), drawn(pips(4)), board("shield", 0.26)]),
+    ("hulls", "bulwark", [drawn(marked(boat(3), "shield")), drawn(pips(4))]),
     ("hulls", "bomb_ketch", [drawn(boat(2)), drawn(pips(4)), drawn(bomb(0.14, 0.2, 0.06))]),
+    ("hulls", "privateer", [drawn(boat(3, lateen=True)), drawn(pips(4))]),
+    ("hulls", "commodore", [drawn(marked(boat(3), "plus")), drawn(pips(4))]),
+    ("hulls", "east_indiaman", [drawn(marked(boat(3), "coin")), drawn(pips(4))]),
     ("hulls", "man_of_war", [drawn(boat(3)), drawn(pips(5))]),
-    ("hulls", "ship_of_the_line", [drawn(boat(3)), drawn(pips(5)), board("crown_a", 0.26)]),
+    ("hulls", "razee", [drawn(boat(2, lateen=True)), drawn(pips(5))]),
+    ("hulls", "ironclad", [drawn(marked(boat(2), "shield")), drawn(pips(5))]),
+    ("hulls", "ship_of_the_line", [drawn(marked(boat(3), "crown")), drawn(pips(5))]),
+    ("hulls", "flagship", [drawn(marked(boat(3), "plus")), drawn(pips(5))]),
+    ("hulls", "great_corsair", [drawn(boat(3, lateen=True)), drawn(pips(5))]),
 ]
 
 

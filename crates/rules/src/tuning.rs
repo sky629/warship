@@ -899,14 +899,27 @@ impl Default for Tuning {
                     ..hull("Lugger", 150, 220, 4.6, 4, &[sail])
                 },
                 hull("Cutter", 250, 450, 4.8, 3, &[sail, night]),
+                hull("Ketch", 250, 440, 3.7, 3, &[patch, grape]),
                 hull("Brig", 500, 650, 3.8, 4, &[patch, grape, sail]),
                 hull("Corvette", 500, 600, 4.6, 4, &[grape, sail, chain, night]),
+                HullSpec {
+                    repair_per_sec: 3,
+                    ..hull("Schooner", 500, 560, 4.1, 4, &[patch, rally, sail])
+                },
+                HullSpec {
+                    armor_percent: 12,
+                    ..hull("Gunboat", 500, 570, 3.4, 4, &[patch, grape, iron])
+                },
                 hull("Frigate", 1100, 950, 3.6, 5, &[patch, grape, broadside]),
                 HullSpec {
                     repair_per_sec: 4,
                     ..hull("Tender", 1100, 800, 3.7, 5, &[patch, rally, sail])
                 },
                 hull("Xebec", 1100, 900, 4.4, 5, &[grape, sail, chain, night]),
+                HullSpec {
+                    armor_percent: 12,
+                    ..hull("Ironside", 1100, 900, 3.3, 5, &[patch, iron, chain])
+                },
                 HullSpec {
                     trader: true,
                     ..hull("Merchantman", 1500, 500, 4.2, 6, &[patch, sail])
@@ -918,6 +931,22 @@ impl Default for Tuning {
                 },
                 hull("Bomb Ketch", 2000, 1350, 3.1, 6, &[grape, broadside, sail]),
                 hull(
+                    "Privateer",
+                    2000,
+                    1300,
+                    4.0,
+                    6,
+                    &[grape, sail, chain, night],
+                ),
+                HullSpec {
+                    repair_per_sec: 6,
+                    ..hull("Commodore", 2000, 1250, 3.3, 6, &[patch, rally, iron])
+                },
+                HullSpec {
+                    trader: true,
+                    ..hull("East Indiaman", 3000, 1100, 3.8, 6, &[patch, sail, iron])
+                },
+                hull(
                     "Man-of-War",
                     3500,
                     2300,
@@ -926,12 +955,36 @@ impl Default for Tuning {
                     &[patch, grape, broadside, iron],
                 ),
                 hull(
+                    "Razee",
+                    3500,
+                    2000,
+                    3.7,
+                    6,
+                    &[grape, sail, chain, broadside],
+                ),
+                HullSpec {
+                    armor_percent: 18,
+                    ..hull("Ironclad", 3500, 2100, 2.6, 6, &[patch, iron, chain])
+                },
+                hull(
                     "Ship of the Line",
                     5000,
                     3400,
                     2.8,
                     6,
                     &[patch, broadside, iron, rally],
+                ),
+                HullSpec {
+                    repair_per_sec: 10,
+                    ..hull("Flagship", 5000, 3000, 2.9, 6, &[patch, grape, iron, rally])
+                },
+                hull(
+                    "Great Corsair",
+                    5000,
+                    2900,
+                    3.6,
+                    6,
+                    &[grape, sail, chain, night],
                 ),
             ],
             weapons: vec![

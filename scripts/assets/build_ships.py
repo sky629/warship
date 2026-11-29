@@ -403,6 +403,159 @@ def ship_of_the_line():
     return hull
 
 
+def ketch():
+    """케치: 큰 돛대의 뒤에 작은 돛대가 있는 튼튼한 작은 배입니다."""
+    hull = Hull(0.14, 0.12, [(0.0, 0.6, "walnut"), (0.6, 1.0, "pine")], stern=0.7)
+    tip = hull.bowsprit(0.16)
+    hull.gaff(0.2, 0.38, 0.14, flag=False)
+    hull.gaff(0.56, 0.58, 0.3)
+    hull.jib(0.56, 0.58, tip)
+    return hull
+
+
+def schooner():
+    """스쿠너: 세로돛을 단 돛대 둘과 흰 선실이 있는 지원용 배입니다."""
+    hull = Hull(0.125, 0.11, [(0.0, 0.6, "pine"), (0.6, 0.82, "green"), (0.82, 1.0, "pine")], stern=0.55, bow=0.55)
+    tip = hull.bowsprit(0.22, lift=0.2)
+    hull.cabin(0.36, 0.5, 0.04, "cream", roof="green", inset=0.55)
+    hull.gaff(0.24, 0.6, 0.26)
+    hull.gaff(0.62, 0.56, 0.24, flag=False)
+    hull.jib(0.62, 0.56, tip)
+    return hull
+
+
+def patrol_boat():
+    """포함: 낮고 넓은 선체에 철판을 대고 뱃머리에 큰 포를 둔 배입니다."""
+    hull = Hull(0.17, 0.12, [(0.0, 0.5, "black"), (0.5, 1.0, "iron")], stern=0.85, bow=0.7, rise=(0.15, 0.2))
+    hull.cabin(0.1, 0.3, 0.04, "iron", inset=0.75)
+    hull.square(0.46, 0.44, tiers=1, width=0.18)
+    foot = (hull.x(0.72), hull.deck(0.72) + 0.03, 0.0)
+    hull.parts.append(rod("black", foot, (hull.x(0.93), hull.deck(0.93) + 0.055, 0.0), 0.028, 0.022))
+    hull.ports(3, 0.3, 0.62, 0.62)
+    return hull
+
+
+def ironside():
+    """철갑 프리깃: 옆면에 철판을 댄 프리깃입니다."""
+    hull = Hull(0.16, 0.15, [(0.0, 0.35, "oak"), (0.35, 0.85, "iron"), (0.85, 1.0, "black")], stern=0.7, rise=(0.35, 0.35))
+    tip = hull.bowsprit(0.15)
+    hull.cabin(0.0, 0.2, 0.04, "black")
+    hull.square(0.28, 0.52, width=0.18)
+    hull.square(0.56, 0.62, width=0.2)
+    hull.jib(0.56, 0.62, tip, share=0.7)
+    hull.ports(5, 0.24, 0.76, 0.6)
+    return hull
+
+
+def privateer():
+    """사략선: 좁고 검은 선체에 돛을 많이 단 빠른 큰 배입니다."""
+    hull = Hull(0.14, 0.13, [(0.0, 0.55, "black"), (0.55, 0.75, "ochre"), (0.75, 1.0, "black")], stern=0.5, bow=0.5, rise=(0.6, 0.45))
+    tip = hull.bowsprit(0.26, lift=0.2)
+    hull.cabin(0.0, 0.16, 0.035, "black", roof="ochre")
+    hull.gaff(0.2, 0.56, 0.2, flag=False)
+    hull.square(0.46, 0.72, tiers=3, width=0.2)
+    hull.square(0.72, 0.62, tiers=3, width=0.18)
+    hull.jib(0.72, 0.62, tip)
+    hull.jib(0.72, 0.62, tip, share=0.6)
+    hull.ports(6, 0.24, 0.76, 0.66)
+    return hull
+
+
+def commodore():
+    """기함 호위선: 높은 선미루에 등불과 큰 깃발을 단 지휘용 배입니다."""
+    hull = Hull(0.17, 0.15, [(0.0, 0.5, "oak"), (0.5, 0.72, "cream"), (0.72, 1.0, "green")], stern=0.85, rise=(0.9, 0.5))
+    tip = hull.bowsprit(0.16, lift=0.4)
+    roof = hull.cabin(0.0, 0.28, 0.055, "oak", roof="green")
+    hull.parts.append(box("cream", (hull.x(0.02), roof, -0.1), (hull.x(0.16), roof + 0.045, 0.1)))
+    hull.square(0.38, 0.62, width=0.21)
+    hull.square(0.68, 0.56, width=0.19)
+    hull.jib(0.68, 0.56, tip, share=0.7)
+    hull.ports(5, 0.3, 0.74, 0.6)
+    hull.lamp()
+    return hull
+
+
+def east_indiaman():
+    """대형 무역선: 군함처럼 크고 포문이 있지만 갑판에 화물이 가득한 교역선입니다."""
+    hull = Hull(0.2, 0.18, [(0.0, 0.5, "oak"), (0.5, 0.7, "ochre"), (0.7, 0.86, "black"), (0.86, 1.0, "ochre")], stern=0.88, bow=0.68, rise=(0.7, 0.4))
+    tip = hull.bowsprit(0.16)
+    hull.cabin(0.0, 0.24, 0.06, "oak", roof="ochre")
+    hull.square(0.26, 0.58, tiers=3, width=0.2)
+    hull.square(0.52, 0.7, tiers=3, width=0.23)
+    hull.square(0.78, 0.56, width=0.19, flag=False)
+    hull.jib(0.78, 0.56, tip, share=0.7)
+    hull.ports(5, 0.26, 0.76, 0.78)
+    hull.cargo(0.38, 0.04, "canvas", 0.08)
+    hull.cargo(0.39, 0.036, "walnut", -0.08)
+    hull.cargo(0.64, 0.04, "walnut", 0.08)
+    hull.cargo(0.65, 0.036, "canvas", -0.07)
+    hull.lamp()
+    return hull
+
+
+def razee():
+    """쾌속 군함: 위쪽 갑판을 잘라 내어 낮고 긴 선체에 높은 돛을 단 군함입니다."""
+    hull = Hull(0.155, 0.15, stripes("black", "cream", 1), stern=0.6, bow=0.56, rise=(0.3, 0.3))
+    tip = hull.bowsprit(0.24, lift=0.25)
+    hull.cabin(0.0, 0.14, 0.03, "black")
+    hull.square(0.22, 0.66, tiers=3, width=0.18)
+    hull.square(0.5, 0.82, tiers=3, width=0.22)
+    hull.square(0.76, 0.7, tiers=3, width=0.19)
+    hull.jib(0.76, 0.7, tip)
+    hull.jib(0.76, 0.7, tip, share=0.6)
+    hull.ports(8, 0.18, 0.82, 0.6)
+    return hull
+
+
+def ironclad():
+    """장갑함: 선체의 옆면 전체와 갑판 위의 포곽을 철판으로 덮은 배입니다."""
+    hull = Hull(0.21, 0.17, [(0.0, 0.2, "black"), (0.2, 1.0, "iron")], stern=0.92, bow=0.76, rise=(0.05, 0.1))
+    roof = hull.cabin(0.16, 0.8, 0.075, "iron", inset=0.74)
+    hull.parts.append(box("black", (hull.x(0.24), roof, -0.08), (hull.x(0.72), roof + 0.014, 0.08)))
+    hull.parts.append(rod("black", (hull.x(0.48), roof, 0.0), (hull.x(0.48), roof + 0.12, 0.0), 0.03, 0.026))
+    hull.square(0.3, 0.46, tiers=1, width=0.17)
+    hull.square(0.66, 0.46, tiers=1, width=0.17, flag=False)
+    hull.ports(7, 0.2, 0.78, 0.55)
+    for sign in (-1.0, 1.0):
+        for index in range(9):
+            t = 0.12 + index * 0.09
+            hull.parts.append(rod("black", hull.side(t, 0.2, sign), hull.side(t, 1.0, sign), 0.006, sides=4))
+    return hull
+
+
+def flagship():
+    """기함: 금빛 선미루와 등불 셋, 세 층의 포문이 있는 지휘용 전열함입니다."""
+    hull = Hull(0.185, 0.23, stripes("walnut", "ochre", 3), stern=0.9, bow=0.66, rise=(0.8, 0.35))
+    tip = hull.bowsprit(0.2, lift=0.4)
+    roof = hull.cabin(0.0, 0.3, 0.05, "walnut", roof="ochre")
+    top = hull.cabin(0.0, 0.16, 0.05, "ochre")
+    hull.parts.append(box("cream", (hull.x(0.01), max(roof, top), -0.1), (hull.x(0.1), max(roof, top) + 0.03, 0.1)))
+    hull.square(0.24, 0.66, tiers=3, width=0.19)
+    hull.square(0.5, 0.8, tiers=3, width=0.24)
+    hull.square(0.77, 0.68, tiers=3, width=0.2)
+    hull.jib(0.77, 0.68, tip, share=0.75)
+    for share in (0.24, 0.5, 0.76):
+        hull.ports(7, 0.22, 0.8, share)
+    hull.lamp()
+    hull.lamp(0.06)
+    return hull
+
+
+def great_corsair():
+    """대해적선: 세모꼴 돛 셋과 가로돛을 함께 단 검고 긴 큰 배입니다."""
+    hull = Hull(0.165, 0.19, [(0.0, 0.6, "black"), (0.6, 0.78, "keel"), (0.78, 1.0, "ochre")], stern=0.55, bow=0.5, rise=(0.8, 0.5))
+    tip = hull.bowsprit(0.3, lift=0.15)
+    hull.cabin(0.0, 0.2, 0.045, "black", roof="ochre")
+    hull.lateen(0.2, 0.6, 0.4)
+    hull.square(0.48, 0.8, tiers=3, width=0.22)
+    hull.lateen(0.74, 0.66, 0.44)
+    hull.jib(0.74, 0.66, tip, share=0.6)
+    hull.ports(8, 0.2, 0.8, 0.4)
+    hull.ports(8, 0.2, 0.8, 0.7)
+    hull.lamp()
+    return hull
+
+
 def gunboat():
     """라인을 따라가는 작은 NPC 배입니다. 돛대가 하나이고 뱃머리에 포가 하나 있습니다."""
     hull = Hull(0.15, 0.12, [(0.0, 0.6, "walnut"), (0.6, 1.0, "oak")], stern=0.7)
@@ -437,17 +590,28 @@ SHIPS = {
     "Sloop": sloop,
     "Lugger": lugger,
     "Cutter": cutter,
+    "Ketch": ketch,
     "Brig": brig,
     "Corvette": corvette,
+    "Schooner": schooner,
+    "Gunboat": patrol_boat,
     "Frigate": frigate,
     "Tender": tender,
     "Xebec": xebec,
+    "Ironside": ironside,
     "Merchantman": merchantman,
     "Galleon": galleon,
     "Bulwark": bulwark,
     "Bomb Ketch": bomb_ketch,
+    "Privateer": privateer,
+    "Commodore": commodore,
+    "East Indiaman": east_indiaman,
     "Man-of-War": man_of_war,
+    "Razee": razee,
+    "Ironclad": ironclad,
     "Ship of the Line": ship_of_the_line,
+    "Flagship": flagship,
+    "Great Corsair": great_corsair,
 }
 
 
