@@ -502,6 +502,9 @@ fn open_sea_tuning() -> Tuning {
         },
         structures: StructureTable {
             tower: armed(300),
+            rapid_tower: armed(300),
+            great_tower: armed(300),
+            fortress: armed(300),
             harbor: StructureSpec {
                 weapon: None,
                 ..armed(500)

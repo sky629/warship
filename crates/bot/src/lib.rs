@@ -447,7 +447,7 @@ fn enemy_within(sim: &Sim, ship: &Ship, radius: f32) -> bool {
 fn nearest_shop(sim: &Sim, ship: &Ship) -> Option<Vec2> {
     let shops = sim
         .structures()
-        .filter(|site| site.team == ship.team && site.kind != StructureKind::Tower);
+        .filter(|site| site.team == ship.team && !site.kind.is_tower());
     let nearest = shops.min_by(|a, b| {
         let (a, b) = (a.pos.distance(ship.pos), b.pos.distance(ship.pos));
         a.total_cmp(&b)

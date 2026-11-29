@@ -236,14 +236,27 @@ pub struct WireCreep {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireStructureKind {
     Tower,
+    RapidTower,
+    GreatTower,
+    Fortress,
     Harbor,
     Base,
+}
+
+impl WireStructureKind {
+    /// 타워인지입니다. 타워는 상점이 아닙니다.
+    pub fn is_tower(self) -> bool {
+        !matches!(self, WireStructureKind::Harbor | WireStructureKind::Base)
+    }
 }
 
 impl From<StructureKind> for WireStructureKind {
     fn from(kind: StructureKind) -> WireStructureKind {
         match kind {
             StructureKind::Tower => WireStructureKind::Tower,
+            StructureKind::RapidTower => WireStructureKind::RapidTower,
+            StructureKind::GreatTower => WireStructureKind::GreatTower,
+            StructureKind::Fortress => WireStructureKind::Fortress,
             StructureKind::Harbor => WireStructureKind::Harbor,
             StructureKind::Base => WireStructureKind::Base,
         }

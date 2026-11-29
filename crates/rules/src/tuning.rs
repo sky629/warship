@@ -327,6 +327,9 @@ pub enum Hits {
 #[derive(Clone, Debug, PartialEq)]
 pub struct StructureTable {
     pub tower: StructureSpec,
+    pub rapid_tower: StructureSpec,
+    pub great_tower: StructureSpec,
+    pub fortress: StructureSpec,
     pub harbor: StructureSpec,
     pub base: StructureSpec,
 }
@@ -335,6 +338,9 @@ impl StructureTable {
     pub fn of(&self, kind: StructureKind) -> &StructureSpec {
         match kind {
             StructureKind::Tower => &self.tower,
+            StructureKind::RapidTower => &self.rapid_tower,
+            StructureKind::GreatTower => &self.great_tower,
+            StructureKind::Fortress => &self.fortress,
             StructureKind::Harbor => &self.harbor,
             StructureKind::Base => &self.base,
         }
@@ -701,11 +707,7 @@ impl Tuning {
                 ));
             }
         }
-        let kinds = [
-            StructureKind::Tower,
-            StructureKind::Harbor,
-            StructureKind::Base,
-        ];
+        let kinds = StructureKind::ALL;
         let structures = kinds.map(|kind| self.structures.of(kind));
         let mut max_hps: Vec<u32> = self.hulls.iter().map(|hull| hull.max_hp).collect();
         let mut visions: Vec<f32> = self.hulls.iter().map(|hull| hull.vision).collect();
@@ -942,7 +944,8 @@ impl Default for Tuning {
         // 라인의 남북 자리입니다. 북쪽, 가운데, 남쪽의 순서입니다.
         let lanes = [70.0, 50.0, 30.0];
         let mut structures = Vec::new();
-        // 라인마다 항구의 앞에 타워가 셋 있고, 본진의 북쪽과 남쪽에 타워가 하나씩 있습니다.
+        // 라인마다 항구의 앞에 타워가 셋 있습니다. 항구에 가까운 쪽부터 대형 타워, 속사 타워, 타워입니다.
+        // 본진의 북쪽과 남쪽에는 요새 타워가 하나씩 있습니다.
         for (team, base_x, guard_x, harbor_x, towers) in [
             (Team::RED, 5.0, 9.0, 14.0, [22.0, 30.0, 38.0]),
             (Team::BLUE, 91.0, 87.0, 82.0, [74.0, 66.0, 58.0]),
@@ -955,12 +958,17 @@ impl Default for Tuning {
             };
             structures.push(site(StructureKind::Base, base_x, 50.0, None));
             for y in [43.0, 57.0] {
-                structures.push(site(StructureKind::Tower, guard_x, y, None));
+                structures.push(site(StructureKind::Fortress, guard_x, y, None));
             }
             for (lane, y) in lanes.into_iter().enumerate() {
                 structures.push(site(StructureKind::Harbor, harbor_x, y, Some(lane)));
-                for tower_x in towers {
-                    structures.push(site(StructureKind::Tower, tower_x, y, None));
+                let kinds = [
+                    StructureKind::GreatTower,
+                    StructureKind::RapidTower,
+                    StructureKind::Tower,
+                ];
+                for (kind, tower_x) in kinds.into_iter().zip(towers) {
+                    structures.push(site(kind, tower_x, y, None));
                 }
             }
         }
@@ -1883,14 +1891,33 @@ impl Default for Tuning {
                 share_range: 10.0,
             },
             structures: StructureTable {
+                // 타워는 안쪽으로 갈수록 튼튼합니다. 본진의 HP(12000)에 대한 비율은 타워 0.33, 속사 타워 0.38, 대형 타워 0.46이고, 요새 타워와 항구는 0.67입니다.
                 tower: StructureSpec {
-                    max_hp: 2000,
+                    max_hp: 4000,
                     vision: 9.0,
                     weapon: Some(gun("Tower Battery", 30, 8.0, 30, 14.0, Hits::ShipsOnly)),
                     bounty: 1800,
                 },
+                rapid_tower: StructureSpec {
+                    max_hp: 4500,
+                    vision: 9.0,
+                    weapon: Some(gun("Rapid Battery", 12, 8.0, 8, 18.0, Hits::ShipsOnly)),
+                    bounty: 2400,
+                },
+                great_tower: StructureSpec {
+                    max_hp: 5500,
+                    vision: 10.0,
+                    weapon: Some(gun("Great Battery", 60, 9.5, 20, 14.0, Hits::ShipsOnly)),
+                    bounty: 3000,
+                },
+                fortress: StructureSpec {
+                    max_hp: 8000,
+                    vision: 11.0,
+                    weapon: Some(gun("Fortress Battery", 70, 11.0, 30, 14.0, Hits::ShipsOnly)),
+                    bounty: 3600,
+                },
                 harbor: StructureSpec {
-                    max_hp: 7000,
+                    max_hp: 8000,
                     vision: 9.0,
                     weapon: None,
                     bounty: 3000,

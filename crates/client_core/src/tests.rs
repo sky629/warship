@@ -84,6 +84,9 @@ fn welcome() -> Welcome {
             effect: "effect".to_string(),
         }],
         tower: armed.clone(),
+        rapid_tower: armed.clone(),
+        great_tower: armed.clone(),
+        fortress: armed.clone(),
         harbor: WireStructureSpec {
             max_hp: 1000,
             weapon: None,

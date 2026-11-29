@@ -3,6 +3,7 @@
 //! 실행: `cargo run -p warship_bot --example measure`
 //! 값을 하나 주면(`... --example measure 8000`) 그 값의 선체끼리의 균형만 잽니다.
 //! `trade`를 주면(`... --example measure trade`) 교역하는 봇이 전투용 선체로 바꾸는 시점에 따른 승수만 잽니다.
+//! `sides`를 주면(`... --example measure sides`) 진영별 승수와 한 판의 길이만 잽니다.
 //! 대전에서는 건물이 파괴된 시각, 정해진 시각마다의 레벨과 골드, 대전이 끝난 시각, 배 한 척이 1분에 번 골드를 출력합니다.
 //! 교역에서는 교역마다 배 한 척이 1분에 남긴 이익을 출력합니다. 두 값을 비교해서 교역의 보상을 정합니다.
 //! 마지막으로 봇이 계획을 세우는 Tick만 조금씩 바꾼 대전을 여러 판 돌립니다. 한 진영만 같은 값의 다른 선체를 쓰는 대전으로
@@ -44,8 +45,10 @@ fn main() {
     if only.is_some() {
         return hull_matches(only);
     }
-    if std::env::args().nth(1).as_deref() == Some("trade") {
-        return trade_matches();
+    match std::env::args().nth(1).as_deref() {
+        Some("trade") => return trade_matches(),
+        Some("sides") => return side_matches(),
+        _ => {}
     }
     let (outcome, tick, per_ship) = battle([None, None], 0, true);
     let tick_hz = Tuning::default().tick_hz;
@@ -59,21 +62,7 @@ fn main() {
 
     hull_matches(None);
 
-    let mut wins = [0u32; 2];
-    let mut minutes = 0;
-    for stagger in 0..SIDE_MATCHES {
-        let (outcome, tick, _) = battle([None, None], stagger, false);
-        if let Some(warship_rules::Outcome::Victory(team)) = outcome {
-            wins[team.index()] += 1;
-        }
-        minutes += tick / (60 * u64::from(tick_hz));
-    }
-    println!(
-        "sides over {SIDE_MATCHES} matches: red {} blue {}, {} minutes a match",
-        wins[0],
-        wins[1],
-        minutes / SIDE_MATCHES
-    );
+    side_matches();
 }
 
 /// 같은 값의 선체끼리의 균형을 잽니다. `only`가 있으면 그 값의 선체만 잽니다.
@@ -108,6 +97,26 @@ fn hull_matches(only: Option<u32>) {
             tuning.hulls[hull].name, tuning.hulls[first].name
         );
     }
+}
+
+/// 두 진영이 같은 행동을 하는 대전을 여러 판 돌리고, 진영별 승수와 한 판의 평균 길이를 출력합니다.
+fn side_matches() {
+    let tick_hz = Tuning::default().tick_hz;
+    let mut wins = [0u32; 2];
+    let mut minutes = 0;
+    for stagger in 0..SIDE_MATCHES {
+        let (outcome, tick, _) = battle([None, None], stagger, false);
+        if let Some(warship_rules::Outcome::Victory(team)) = outcome {
+            wins[team.index()] += 1;
+        }
+        minutes += tick / (60 * u64::from(tick_hz));
+    }
+    println!(
+        "sides over {SIDE_MATCHES} matches: red {} blue {}, {} minutes a match",
+        wins[0],
+        wins[1],
+        minutes / SIDE_MATCHES
+    );
 }
 
 /// 한 진영만 교역을 맡은 봇의 행동을 바꾸고, 그 진영이 이긴 판의 수를 출력합니다. 상대는 교역하지 않는 진영입니다.

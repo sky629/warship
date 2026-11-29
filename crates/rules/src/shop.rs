@@ -35,7 +35,7 @@ impl Stock {
 /// 배가 자기 진영의 서 있는 본진이나 항구에서 상점 거리 안에 있는지입니다.
 pub(crate) fn at_home(world: &World, tuning: &Tuning, ship: &Ship) -> bool {
     world.structures.values().any(|site| {
-        site.kind != StructureKind::Tower
+        !site.kind.is_tower()
             && site.hp > 0
             && site.team == ship.team
             && site.pos.distance(ship.pos) <= tuning.shop.range

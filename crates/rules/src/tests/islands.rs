@@ -111,7 +111,18 @@ fn a_ship_on_the_shore_can_leave_and_can_reach_the_far_shore() {
 
 #[test]
 fn ships_cross_the_default_map_without_touching_an_island() {
-    let tuning = Tuning::default();
+    let mut tuning = Tuning::default();
+    // 가는 길의 타워와 본진이 배를 가라앉히지 않도록 건물의 포를 뗍니다.
+    let table = &mut tuning.structures;
+    for spec in [
+        &mut table.tower,
+        &mut table.rapid_tower,
+        &mut table.great_tower,
+        &mut table.fortress,
+        &mut table.base,
+    ] {
+        spec.weapon = None;
+    }
     let islands = tuning.map.islands.clone();
     let mut s = Scenario::open_sea();
     s.sim = Sim::new(tuning);

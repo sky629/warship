@@ -391,6 +391,10 @@ pub fn sync_pieces(
                 let creep = frame.creeps.iter().find(|creep| creep.id == id);
                 creep.map_or(1.0, |creep| creep.size) * CREEPS
             }
+            Piece::Structure(id) => {
+                let site = frame.structures.iter().find(|site| site.id == id);
+                site.map_or(1.0, |site| structure_scale(site.kind))
+            }
             _ => 1.0,
         };
         wanted.push(Wanted {
@@ -404,7 +408,11 @@ pub fn sync_pieces(
     };
     for site in &frame.structures {
         let (name, mesh) = match site.kind {
-            WireStructureKind::Tower => ("tower", &look.tower),
+            // 타워는 네 종류가 같은 모형을 쓰고, 튼튼한 타워일수록 큽니다.
+            WireStructureKind::Tower
+            | WireStructureKind::RapidTower
+            | WireStructureKind::GreatTower
+            | WireStructureKind::Fortress => ("tower", &look.tower),
             WireStructureKind::Harbor => ("harbor", &look.harbor),
             WireStructureKind::Base => ("base", &look.base),
         };
@@ -638,9 +646,9 @@ fn draw_frame(gizmos: &mut Gizmos, frame: &Frame) {
             flat_circle(gizmos, center, range, color);
         }
         let top = match site.kind {
-            WireStructureKind::Tower => 2.3,
+            kind if kind.is_tower() => 2.3 * structure_scale(kind),
             WireStructureKind::Harbor => 1.3,
-            WireStructureKind::Base => 2.6,
+            _ => 2.6,
         };
         draw_hp(gizmos, center + Vec3::Y * top, site.hp);
     }
@@ -740,5 +748,15 @@ fn status_line(net: &Net, frame: Option<&Frame>) -> String {
         (Phase::Reconnecting, _) => "연결이 끊어졌습니다. 다시 연결하는 중입니다...".to_string(),
         (Phase::Playing, None) => String::new(),
         (Phase::Ended(reason), _) => format!("연결이 끝났습니다: {reason}\nEsc: 시작 화면으로"),
+    }
+}
+
+/// 건물의 모형을 그리는 배율입니다. 튼튼한 타워일수록 큽니다.
+fn structure_scale(kind: WireStructureKind) -> f32 {
+    match kind {
+        WireStructureKind::RapidTower => 1.1,
+        WireStructureKind::GreatTower => 1.25,
+        WireStructureKind::Fortress => 1.45,
+        WireStructureKind::Tower | WireStructureKind::Harbor | WireStructureKind::Base => 1.0,
     }
 }

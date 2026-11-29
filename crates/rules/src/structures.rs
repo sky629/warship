@@ -1,4 +1,5 @@
 //! 건물입니다. 타워와 본진은 사거리 안의 보이는 적을 쏘고, 항구는 라인의 NPC 배를 내보냅니다.
+//! 타워는 네 종류입니다. 라인의 바깥쪽부터 타워, 속사 타워, 대형 타워가 서 있고, 요새 타워가 본진의 곁을 지킵니다.
 //! HP가 0이 된 건물은 맵에서 사라지고, 본진이 사라진 진영은 집니다.
 
 use crate::ids::{StructureId, Team};
@@ -8,7 +9,14 @@ use crate::world::World;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StructureKind {
+    /// 라인의 가장 바깥쪽에 서는 타워입니다.
     Tower,
+    /// 약한 포를 빠르게 쏘는 타워입니다.
+    RapidTower,
+    /// 강한 포를 멀리 쏘는 튼튼한 타워입니다.
+    GreatTower,
+    /// 본진의 곁을 지키는 가장 튼튼한 타워입니다.
+    Fortress,
     /// 라인 하나의 NPC 배를 내보내는 건물입니다. 파괴되면 그 진영은 그 라인에 NPC 배를 더 내보내지 못합니다.
     Harbor,
     /// 진영마다 하나입니다. 파괴되면 그 진영이 집니다.
@@ -31,10 +39,26 @@ pub struct Structure {
 }
 
 impl StructureKind {
+    pub const ALL: [StructureKind; 6] = [
+        StructureKind::Tower,
+        StructureKind::RapidTower,
+        StructureKind::GreatTower,
+        StructureKind::Fortress,
+        StructureKind::Harbor,
+        StructureKind::Base,
+    ];
+
+    /// 타워인지입니다. 타워는 상점이 아니고, 라인을 지킵니다.
+    pub fn is_tower(self) -> bool {
+        !matches!(self, StructureKind::Harbor | StructureKind::Base)
+    }
+
     /// 건물이 차지하는 원의 반지름입니다. 배는 이 안에 서지 않습니다.
     pub fn footprint(self) -> f32 {
         match self {
-            StructureKind::Tower => 1.0,
+            StructureKind::Tower | StructureKind::RapidTower => 1.0,
+            StructureKind::GreatTower => 1.2,
+            StructureKind::Fortress => 1.4,
             StructureKind::Harbor => 1.7,
             StructureKind::Base => 2.2,
         }

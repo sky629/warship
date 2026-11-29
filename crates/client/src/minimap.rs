@@ -171,7 +171,9 @@ fn marks(minimap: &Minimap, welcome: &Welcome, frame: &Frame) -> Vec<Mark> {
     }
     for site in &frame.structures {
         let (side, kind) = match site.kind {
-            WireStructureKind::Tower => (5.0, "tower"),
+            WireStructureKind::Tower | WireStructureKind::RapidTower => (5.0, "tower"),
+            WireStructureKind::GreatTower => (6.0, "tower"),
+            WireStructureKind::Fortress => (7.0, "tower"),
             WireStructureKind::Harbor => (7.0, "harbor"),
             WireStructureKind::Base => (9.0, "base"),
         };

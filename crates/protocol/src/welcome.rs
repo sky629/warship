@@ -44,6 +44,9 @@ pub struct Welcome {
     /// 스킬 표입니다. 스냅샷의 스킬 목록과 같은 순서이고, 선체마다 이 가운데 일부를 씁니다.
     pub skills: Vec<WireSkillSpec>,
     pub tower: WireStructureSpec,
+    pub rapid_tower: WireStructureSpec,
+    pub great_tower: WireStructureSpec,
+    pub fortress: WireStructureSpec,
     pub harbor: WireStructureSpec,
     pub base: WireStructureSpec,
     /// NPC 배의 종류입니다. 스냅샷의 NPC 배의 종류 번호가 이 목록의 자리입니다.
@@ -69,6 +72,9 @@ impl Welcome {
     pub fn structure(&self, kind: WireStructureKind) -> &WireStructureSpec {
         match kind {
             WireStructureKind::Tower => &self.tower,
+            WireStructureKind::RapidTower => &self.rapid_tower,
+            WireStructureKind::GreatTower => &self.great_tower,
+            WireStructureKind::Fortress => &self.fortress,
             WireStructureKind::Harbor => &self.harbor,
             WireStructureKind::Base => &self.base,
         }
@@ -516,6 +522,9 @@ impl Welcome {
                 .map(|camp| WireVec2::new(camp.pos.x, camp.pos.y))
                 .collect(),
             tower: structure(StructureKind::Tower),
+            rapid_tower: structure(StructureKind::RapidTower),
+            great_tower: structure(StructureKind::GreatTower),
+            fortress: structure(StructureKind::Fortress),
             harbor: structure(StructureKind::Harbor),
             base: structure(StructureKind::Base),
             creeps: creeps.collect(),

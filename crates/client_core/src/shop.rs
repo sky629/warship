@@ -3,7 +3,7 @@
 //! 자기 진영의 상점(본진과 항구)은 탭이 셋입니다: 무기와 장비(`Armory`), 선체(`Shipyard`), 교역(`Trade`).
 //! 어느 진영의 것도 아닌 항구는 항구마다 탭이 하나입니다. 줄마다 아이콘, 이름, 짧은 설명, 값이 있습니다.
 
-use warship_protocol::{Welcome, WireCommand, WireItem, WireShop, WireShot, WireStructureKind};
+use warship_protocol::{Welcome, WireCommand, WireItem, WireShop, WireShot};
 use warship_rules::{Recipe, RecipeId, WeaponId, assembly};
 
 use crate::assets::{Icon, IconKind};
@@ -302,9 +302,7 @@ pub fn shops_near(welcome: &Welcome, frame: &Frame) -> Vec<usize> {
     }
     let near = |x: f32, y: f32| (me.pos.x - x).hypot(me.pos.y - y) <= welcome.shop_range;
     let home = frame.structures.iter().any(|site| {
-        site.team == welcome.team
-            && site.kind != WireStructureKind::Tower
-            && near(site.pos.x, site.pos.y)
+        site.team == welcome.team && !site.kind.is_tower() && near(site.pos.x, site.pos.y)
     });
     let ports = welcome.ports.iter().enumerate();
     let ports = ports.filter(|(_, port)| near(port.x, port.y));
