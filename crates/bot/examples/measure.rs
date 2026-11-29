@@ -2,6 +2,7 @@
 //!
 //! 실행: `cargo run -p warship_bot --example measure`
 //! 값을 하나 주면(`... --example measure 8000`) 그 값의 선체끼리의 균형만 잽니다.
+//! `trade`를 주면(`... --example measure trade`) 교역하는 봇이 전투용 선체로 바꾸는 시점에 따른 승수만 잽니다.
 //! 대전에서는 건물이 파괴된 시각, 정해진 시각마다의 레벨과 골드, 대전이 끝난 시각, 배 한 척이 1분에 번 골드를 출력합니다.
 //! 교역에서는 교역마다 배 한 척이 1분에 남긴 이익을 출력합니다. 두 값을 비교해서 교역의 보상을 정합니다.
 //! 마지막으로 봇이 계획을 세우는 Tick만 조금씩 바꾼 대전을 여러 판 돌립니다. 한 진영만 같은 값의 다른 선체를 쓰는 대전으로
@@ -10,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use warship_bot::plan;
+use warship_bot::{TRADE_UNTIL, plan_with};
 use warship_rules::{
     Command, HullId, Item, PlayerInput, PlayerInputs, ShipId, Sim, StructureId, StructureKind,
     Team, TradeId, Tuning, Waypoint,
@@ -42,6 +43,9 @@ fn main() {
     let only: Option<u32> = std::env::args().nth(1).and_then(|price| price.parse().ok());
     if only.is_some() {
         return hull_matches(only);
+    }
+    if std::env::args().nth(1).as_deref() == Some("trade") {
+        return trade_matches();
     }
     let (outcome, tick, per_ship) = battle([None, None], 0, true);
     let tick_hz = Tuning::default().tick_hz;
@@ -106,6 +110,26 @@ fn hull_matches(only: Option<u32>) {
     }
 }
 
+/// 한 진영만 교역을 맡은 봇의 행동을 바꾸고, 그 진영이 이긴 판의 수를 출력합니다. 상대는 교역하지 않는 진영입니다.
+fn trade_matches() {
+    for until in [1_000, 2_800, 6_000, 13_000, 18_000, 30_000] {
+        let mut won = 0;
+        for stagger in 0..HULL_MATCHES / 2 {
+            for team in Team::ALL {
+                let mut plans = [None, None];
+                plans[team.index()] = Some(until);
+                let (outcome, _, _) = battle_with([None, None], plans, stagger, false);
+                if outcome == Some(warship_rules::Outcome::Victory(team)) {
+                    won += 1;
+                }
+            }
+        }
+        println!(
+            "trading until {until} against a team that does not trade: won {won} of {HULL_MATCHES}"
+        );
+    }
+}
+
 /// 봇이 고른 전투용 선체가 `hull`과 같은 값이면 `hull`로 바꿉니다. 교역하는 봇이 고른 교역선은 그대로 둡니다.
 fn swapped(tuning: &Tuning, command: Command, hull: Option<HullId>) -> Command {
     match (command, hull) {
@@ -124,6 +148,16 @@ fn swapped(tuning: &Tuning, command: Command, hull: Option<HullId>) -> Command {
 /// `stagger`가 0이 아니면 봇마다 계획을 세우는 Tick이 다릅니다. 두 진영의 같은 자리의 봇은 같은 Tick에 계획을 세웁니다.
 fn battle(
     hulls: [Option<HullId>; 2],
+    stagger: u64,
+    verbose: bool,
+) -> (Option<warship_rules::Outcome>, u64, f32) {
+    battle_with(hulls, [Some(TRADE_UNTIL); 2], stagger, verbose)
+}
+
+/// `battle`과 같고, `until`은 진영마다 교역을 맡은 봇이 전투용 선체로 바꾸는 값입니다. 없으면 그 진영의 봇은 교역하지 않습니다.
+fn battle_with(
+    hulls: [Option<HullId>; 2],
+    until: [Option<u32>; 2],
     stagger: u64,
     verbose: bool,
 ) -> (Option<warship_rules::Outcome>, u64, f32) {
@@ -146,7 +180,8 @@ fn battle(
             let pair = index as u64 / 2;
             let shift = stagger % THINK_TICKS * (pair + 1) + stagger / THINK_TICKS * pair * pair;
             if (sim.tick() + shift).is_multiple_of(THINK_TICKS) {
-                let plan = plan(&sim, id);
+                let team = sim.ship(id).map_or(0, |ship| ship.team.index());
+                let plan = plan_with(&sim, id, until[team]);
                 seq += 1;
                 let destination = plan.destination.and_then(|p| Waypoint::new(p.x, p.y));
                 inputs.insert(id, PlayerInput { seq, destination });
