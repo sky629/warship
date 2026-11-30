@@ -2034,7 +2034,7 @@ impl Default for Tuning {
                 weapons: [15, 0, 1, 3, 16].map(WeaponId).to_vec(),
                 gear: [0, 1, 3, 8, 9, 11, 12].map(GearId).to_vec(),
                 supplies: supplies.clone(),
-                recipes: [0, 1, 2, 6, 7, 10, 14, 15, 23, 24, 30, 36, 39, 42]
+                recipes: [0, 1, 2, 6, 7, 10, 14, 15, 23, 24, 30, 36, 39, 42, 50, 51]
                     .map(RecipeId)
                     .to_vec(),
                 // 본진과 항구는 6000골드까지의 선체와 교역선을 바꾸어 줍니다. 더 비싼 선체는 교역 구역의 가운데 교역항 두 곳에서 바꿉니다.
@@ -2296,13 +2296,9 @@ impl Default for Tuning {
                         name: "Gunsmith Isle",
                         pos: Vec2::new(48.0, 54.0),
                         stock: Stock {
-                            weapons: [2, 4, 9, 10, 11, 18, 61].map(WeaponId).to_vec(),
-                            recipes: [
-                                3, 4, 5, 8, 9, 11, 12, 13, 18, 19, 25, 26, 27, 29, 35, 38, 40, 41,
-                                44, 46, 47, 48, 49, 50, 51, 52,
-                            ]
-                            .map(RecipeId)
-                            .to_vec(),
+                            // 중거리의 큰 포를 팝니다.
+                            weapons: [10, 18].map(WeaponId).to_vec(),
+                            recipes: [8, 25, 27, 41, 44].map(RecipeId).to_vec(),
                             ..Stock::default()
                         },
                     },
@@ -2406,8 +2402,16 @@ impl Default for Tuning {
             ids(&|hull| corsair.contains(&hull.name)),
         );
         tuning.home_stock.hulls = home;
-        for (name, hulls) in [("Gull Rock", navy), ("Pearl Shoal", corsair)] {
+        // 두 교역항은 무기도 팝니다. 북쪽은 장거리 포와 박격포와 로켓을, 남쪽은 불을 붙이는 무기와 플레이어의 배만 쏘는 무기를 팝니다.
+        let long_range = (vec![2, 4, 11], vec![3, 5, 9, 11, 12, 19, 26, 40, 52]);
+        let fire_and_hunters = (vec![9, 61], vec![4, 13, 18, 29, 35, 38, 46, 47, 48, 49]);
+        for (name, hulls, (weapons, recipes)) in [
+            ("Gull Rock", navy, long_range),
+            ("Pearl Shoal", corsair, fire_and_hunters),
+        ] {
             if let Some(port) = tuning.map.ports.iter_mut().find(|port| port.name == name) {
+                port.stock.weapons = weapons.into_iter().map(WeaponId).collect();
+                port.stock.recipes = recipes.into_iter().map(RecipeId).collect();
                 port.stock.hulls = hulls;
                 // 가장 비싼 장비는 큰 선체를 바꾸어 주는 두 교역항이 팝니다.
                 port.stock.gear = [6, 7, 15].map(GearId).to_vec();
