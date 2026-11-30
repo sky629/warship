@@ -119,6 +119,7 @@ impl Minimap {
 
 /// 창의 왼쪽 위에 놓이는 상점 창의 자리(픽셀)입니다. 위에서부터 탭 줄, 열린 탭의 줄(여러 열), 커서 아래의 줄을 설명하는 줄입니다.
 /// 이 내용의 둘레에 테두리의 자리가 있습니다.
+/// 탭이 많아서 한 줄에 놓으면 탭의 이름이 잘릴 때에는 탭을 여러 줄에 고르게 나누어 놓습니다.
 /// 탭의 너비, 줄의 높이, 열의 너비가 모두 같아서, 커서의 자리로 탭과 줄을 찾습니다. 줄은 첫 열을 위에서부터 채우고 다음 열로 이어집니다.
 /// 줄이 창의 높이에 다 들어가지 않으면 쪽으로 나누고, 한 번에 한 쪽만 보여 줍니다.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -140,8 +141,10 @@ pub struct ShopWindow {
 impl ShopWindow {
     /// 열 하나의 너비입니다.
     pub const COLUMN: f32 = 350.0;
-    /// 탭 줄의 높이입니다.
+    /// 탭 줄 하나의 높이입니다.
     pub const TAB: f32 = 28.0;
+    /// 탭 하나의 너비의 하한입니다. 한 줄에 놓은 탭이 이보다 좁아지면 탭의 줄을 늘립니다.
+    pub const TAB_MIN: f32 = 84.0;
     /// 줄 하나의 높이입니다. 아이콘과 두 줄의 글자가 들어갑니다.
     pub const ROW: f32 = 40.0;
     /// 설명의 줄 하나의 높이입니다.
@@ -217,7 +220,19 @@ impl ShopWindow {
 
     /// 탭 줄, 줄, 설명 줄을 합한 내용의 높이입니다.
     fn inner_height(&self) -> f32 {
-        Self::TAB + self.lines as f32 * Self::ROW + self.footer_height()
+        self.tabs_height() + self.lines as f32 * Self::ROW + self.footer_height()
+    }
+
+    /// 탭 줄 하나에 놓이는 탭의 수입니다. 탭의 줄마다 탭의 수가 고르게 됩니다.
+    fn tabs_per_line(&self) -> usize {
+        let tabs = self.tabs.max(1);
+        let most = ((self.inner_width() / Self::TAB_MIN) as usize).max(1);
+        tabs.div_ceil(tabs.div_ceil(most))
+    }
+
+    /// 탭 줄을 모두 합한 높이입니다.
+    pub fn tabs_height(&self) -> f32 {
+        Self::TAB * self.tabs.max(1).div_ceil(self.tabs_per_line()) as f32
     }
 
     /// 설명의 높이입니다. 설명이 없어도 한 줄의 자리를 둡니다.
@@ -230,12 +245,16 @@ impl ShopWindow {
     }
 
     pub fn tab_width(&self) -> f32 {
-        self.inner_width() / self.tabs.max(1) as f32
+        self.inner_width() / self.tabs_per_line() as f32
     }
 
     /// `index`번 탭이 상점 창의 왼쪽 위에서 얼마나 떨어져 있는지입니다.
     pub fn tab_place(&self, index: usize) -> (f32, f32) {
-        (Self::FRAME + index as f32 * self.tab_width(), Self::FRAME)
+        let (line, column) = (index / self.tabs_per_line(), index % self.tabs_per_line());
+        (
+            Self::FRAME + column as f32 * self.tab_width(),
+            Self::FRAME + line as f32 * Self::TAB,
+        )
     }
 
     /// 지금 쪽에 보이는 `index`번 줄이 상점 창의 왼쪽 위에서 얼마나 떨어져 있는지입니다.
@@ -245,7 +264,7 @@ impl ShopWindow {
         let (column, line) = (index / lines, index % lines);
         (
             Self::FRAME + column as f32 * Self::COLUMN,
-            Self::FRAME + Self::TAB + line as f32 * Self::ROW,
+            Self::FRAME + self.tabs_height() + line as f32 * Self::ROW,
         )
     }
 
@@ -253,7 +272,7 @@ impl ShopWindow {
     pub fn footer(&self) -> (f32, f32) {
         (
             Self::FRAME,
-            Self::FRAME + Self::TAB + self.lines as f32 * Self::ROW,
+            Self::FRAME + self.tabs_height() + self.lines as f32 * Self::ROW,
         )
     }
 
@@ -275,13 +294,16 @@ impl ShopWindow {
     /// 창의 `cursor` 자리에 탭이 있으면 그 탭의 번호입니다.
     pub fn tab_at(&self, cursor: (f32, f32)) -> Option<usize> {
         let (x, y) = self.inside(cursor)?;
-        (y < Self::TAB).then(|| ((x / self.tab_width()) as usize).min(self.tabs.saturating_sub(1)))
+        let per_line = self.tabs_per_line();
+        let column = ((x / self.tab_width()) as usize).min(per_line - 1);
+        let index = (y / Self::TAB) as usize * per_line + column;
+        (y < self.tabs_height() && index < self.tabs).then_some(index)
     }
 
     /// 창의 `cursor` 자리에 열린 탭의 줄이 있으면 그 줄의 번호입니다.
     pub fn row_at(&self, cursor: (f32, f32)) -> Option<usize> {
         let (x, y) = self.inside(cursor)?;
-        let y = y - Self::TAB;
+        let y = y - self.tabs_height();
         if y < 0.0 {
             return None;
         }
@@ -434,6 +456,25 @@ mod tests {
         assert_eq!((x, y), (40.0, 24.0));
         let cursor = (minimap.left + x, minimap.top + y);
         assert_eq!(minimap.tile_at(cursor), Some(tile));
+    }
+
+    #[test]
+    fn many_tabs_take_more_lines_so_that_each_tab_keeps_its_width() {
+        // 내용의 너비 700에 탭 13개를 한 줄에 놓으면 탭 하나가 54입니다. 두 줄에 일곱 개씩 놓습니다.
+        let shop = ShopWindow::in_window((1000.0, 700.0), 13, 5, 1, 0);
+        assert_eq!(shop.tab_width(), 100.0);
+        assert_eq!(shop.tabs_height(), 56.0);
+        assert_eq!(shop.tab_place(6), (608.0, 8.0));
+        assert_eq!(shop.tab_place(7), (8.0, 36.0));
+        assert_eq!(shop.tab_place(12), (508.0, 36.0));
+        assert_eq!(shop.place(0), (8.0, 64.0));
+
+        assert_eq!(shop.tab_at((18.0, 68.0)), Some(0));
+        assert_eq!(shop.tab_at((18.0, 96.0)), Some(7));
+        assert_eq!(shop.tab_at((528.0, 96.0)), Some(12));
+        assert_eq!(shop.tab_at((628.0, 96.0)), None, "the last line is short");
+        assert_eq!(shop.row_at((18.0, 96.0)), None, "the second line of tabs");
+        assert_eq!(shop.row_at((18.0, 124.0)), Some(0));
     }
 
     #[test]
