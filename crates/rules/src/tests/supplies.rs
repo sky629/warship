@@ -1,11 +1,14 @@
 //! 소모품을 확인합니다. 소모품은 무기나 장비와 같은 칸을 차지하고, 한 번 쓰면 사라집니다.
 //! 배는 자기 진영의 본진 옆에 2000골드를 가지고 있습니다.
 
-use super::support::{GUN, KIT, SANDBAGS, SPARE_SAILS, Scenario, assert_close};
+use super::support::{
+    GUN, KIT, NET, SANDBAGS, SMOKE, SPARE_SAILS, SPYGLASS, Scenario, assert_close,
+};
 use crate::command::{Command, Refusal};
 use crate::ids::{ShipId, SupplyId, Team};
 use crate::ship::Item;
 use crate::structures::StructureKind;
+use crate::weapon::Target;
 
 fn customer() -> (Scenario, ShipId) {
     let mut s = Scenario::open_sea();
@@ -131,4 +134,47 @@ fn a_ship_waits_between_two_supplies() {
 
     s.run_ticks(40);
     assert_eq!(s.command(ship, Command::Use { slot: 1 }), None);
+}
+
+#[test]
+fn a_net_stops_the_nearest_enemy_ship_and_is_kept_when_there_is_none() {
+    let (mut s, ship) = customer();
+    s.command(ship, Command::BuySupply(NET));
+    assert_eq!(
+        s.command(ship, Command::Use { slot: 0 }),
+        Some(Refusal::NoTarget)
+    );
+    assert_eq!(item(&s, ship, 0), Some(Item::Supply(NET)));
+
+    let near = s.ship_at(Team::BLUE, 13.0, 10.0);
+    let far = s.ship_at(Team::BLUE, 14.0, 10.0);
+    s.run_ticks(1);
+    for enemy in [near, far] {
+        s.sail_to(enemy, 14.0, 30.0);
+    }
+    assert_eq!(s.command(ship, Command::Use { slot: 0 }), None);
+    assert_eq!(item(&s, ship, 0), None);
+    s.run_ticks(20);
+    assert_close(s.ship(near).pos.y, 10.0);
+    assert!(s.ship(far).pos.y > 13.0, "only the nearest ship is caught");
+}
+
+#[test]
+fn smoke_hides_the_ship_and_a_spyglass_finds_it() {
+    let (mut s, ship) = customer();
+    // 상대의 본진은 멀리 있습니다. 건물은 은신한 배를 보기 때문입니다.
+    let watcher = s.ship_at(Team::BLUE, 34.0, 10.0);
+    s.set_gold(watcher, 2000);
+    s.structure_at(StructureKind::Base, Team::BLUE, 35.0, 10.0);
+    s.command(ship, Command::BuySupply(SMOKE));
+    s.command(watcher, Command::BuySupply(SPYGLASS));
+    s.sim.world_mut().ships.get_mut(&watcher).unwrap().pos = crate::math::Vec2::new(15.0, 10.0);
+
+    assert_eq!(s.command(ship, Command::Use { slot: 0 }), None);
+    s.run_ticks(2);
+    assert!(!s.sim.sees(Team::BLUE, Target::Ship(ship)));
+
+    assert_eq!(s.command(watcher, Command::Use { slot: 0 }), None);
+    s.run_ticks(2);
+    assert!(s.sim.sees(Team::BLUE, Target::Ship(ship)));
 }

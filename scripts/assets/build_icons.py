@@ -309,6 +309,12 @@ ICONS = [
     ("supplies", "repair_kit", [game("plus")]),
     ("supplies", "spare_canvas", [board("flag_square")]),
     ("supplies", "sandbags", [board("pouch")]),
+    # 수리 소모품의 큰 것은 십자에 등급의 점을 더합니다. 그 뒤는 그물, 연기, 망원경입니다.
+    ("supplies", "shipwright_s_chest", [drawn(union(box(0.5, 0.46, 0.26, 0.09, 0.02), box(0.5, 0.46, 0.09, 0.26, 0.02))), drawn(pips(2))]),
+    ("supplies", "dockyard_stores", [drawn(union(box(0.5, 0.46, 0.26, 0.09, 0.02), box(0.5, 0.46, 0.09, 0.26, 0.02))), drawn(pips(3))]),
+    ("supplies", "casting_net", [drawn(union(*[box(0.5, 0.26 + index * 0.16, 0.3, 0.014, 0.0) for index in range(4)], *[box(0.26 + index * 0.16, 0.5, 0.014, 0.26, 0.0) for index in range(4)]))]),
+    ("supplies", "smoke_pots", [drawn(union(circle(0.36, 0.42, 0.14), circle(0.54, 0.34, 0.17), circle(0.66, 0.48, 0.13), box(0.5, 0.72, 0.16, 0.1, 0.03)))]),
+    ("supplies", "spyglass", [drawn(union(capsule(0.2, 0.7, 0.5, 0.48, 0.05), capsule(0.5, 0.48, 0.78, 0.28, 0.08)))]),
     ("trades", "timber", [board("resource_lumber")]),
     ("trades", "salt", [board("rhombus")]),
     ("trades", "spice", [board("resource_wheat")]),

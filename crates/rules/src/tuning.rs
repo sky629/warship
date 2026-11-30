@@ -298,8 +298,8 @@ pub struct SupplySpec {
     pub effect: SupplyEffect,
 }
 
-/// 소모품을 쓸 때 자기 배에 일어나는 일입니다. 속도와 피해 감소의 효과는 같은 종류의 스킬 효과를 대신합니다.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 소모품을 쓸 때 일어나는 일입니다. 속도와 피해 감소의 효과는 같은 종류의 스킬 효과를 대신합니다.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SupplyEffect {
     /// HP를 최대 HP까지 회복합니다.
     Repair { hp: u32 },
@@ -307,6 +307,12 @@ pub enum SupplyEffect {
     Sprint { percent: u32, ticks: u32 },
     /// `ticks` 동안 받는 피해를 백분율만큼 줄입니다.
     Brace { percent: u32, ticks: u32 },
+    /// `radius` 안의 은신하지 않은 가장 가까운 적의 배가 `ticks` 동안 움직이지 못합니다. 그런 배가 없으면 쓰지 못합니다.
+    Net { radius: f32, ticks: u32 },
+    /// `ticks` 동안 은신합니다. 무기를 쏘거나 스킬을 쓰면 끝납니다.
+    Smoke { ticks: u32 },
+    /// `ticks` 동안 `radius` 안의 은신한 배를 봅니다.
+    Spyglass { radius: f32, ticks: u32 },
 }
 
 /// 교역 하나입니다. 본진에서 계약을 사고, 교역항에서 화물을 싣고, 본진에 돌아오면 보상을 받습니다.
@@ -654,9 +660,17 @@ impl Tuning {
             }
         }
         for supply in &self.supplies {
-            if matches!(supply.effect, SupplyEffect::Brace { percent, .. } if percent > 100) {
+            let fits = match supply.effect {
+                SupplyEffect::Brace { percent, .. } => percent <= 100,
+                SupplyEffect::Net { radius, ticks } | SupplyEffect::Spyglass { radius, ticks } => {
+                    is_positive(radius) && ticks > 0
+                }
+                SupplyEffect::Smoke { ticks } => ticks > 0,
+                SupplyEffect::Repair { .. } | SupplyEffect::Sprint { .. } => true,
+            };
+            if !fits {
                 return Err(format!(
-                    "supply {}: a brace takes at most 100 percent",
+                    "supply {}: a brace takes at most 100 percent, and a net, smoke and a spyglass have a positive radius and last",
                     supply.name
                 ));
             }
@@ -1105,7 +1119,8 @@ impl Default for Tuning {
                 }
             }
         }
-        let supplies = vec![SupplyId(0), SupplyId(1), SupplyId(2)];
+        // 본진과 항구는 작은 소모품과 그물을, 돛 장인의 섬은 모든 소모품을 팝니다.
+        let supplies = [0, 1, 2, 3, 5].map(SupplyId).to_vec();
         let mut tuning = Tuning {
             tick_hz: 20,
             team_size: 5,
@@ -1799,6 +1814,25 @@ impl Default for Tuning {
                         ticks: 120,
                     },
                 ),
+                supply("Shipwright's Chest", 650, SupplyEffect::Repair { hp: 600 }),
+                supply("Dockyard Stores", 1600, SupplyEffect::Repair { hp: 1400 }),
+                supply(
+                    "Casting Net",
+                    300,
+                    SupplyEffect::Net {
+                        radius: 5.0,
+                        ticks: 60,
+                    },
+                ),
+                supply("Smoke Pots", 650, SupplyEffect::Smoke { ticks: 160 }),
+                supply(
+                    "Spyglass",
+                    1200,
+                    SupplyEffect::Spyglass {
+                        radius: 9.0,
+                        ticks: 400,
+                    },
+                ),
             ],
             trades: vec![
                 // 가장 싼 교역선 한 척이 한 바퀴에 걸리는 시간은 가까운 교역항 약 20초, 가운데 교역항 약 28초, 먼 교역항 약 36초입니다.
@@ -2361,7 +2395,7 @@ impl Default for Tuning {
                         stock: Stock {
                             weapons: vec![WeaponId(35), WeaponId(47)],
                             gear: [2, 4, 5, 10, 13, 14].map(GearId).to_vec(),
-                            supplies: supplies.clone(),
+                            supplies: (0..8).map(SupplyId).collect(),
                             recipes: [22, 28, 33, 34, 43].map(RecipeId).to_vec(),
                             ..Stock::default()
                         },

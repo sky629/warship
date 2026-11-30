@@ -188,7 +188,7 @@ pub(crate) fn use_supply(
     id: ShipId,
     slot: usize,
 ) -> Result<(), Refusal> {
-    let ship = world.ships.get_mut(&id).ok_or(Refusal::Sunk)?;
+    let ship = world.ships.get(&id).ok_or(Refusal::Sunk)?;
     if !ship.is_afloat() {
         return Err(Refusal::Sunk);
     }
@@ -201,6 +201,21 @@ pub(crate) fn use_supply(
     if ship.supply_ready_at > tick {
         return Err(Refusal::OnCooldown);
     }
+    // 그물은 은신하지 않은 가장 가까운 적의 배에 던집니다.
+    if let SupplyEffect::Net { radius, ticks } = spec.effect {
+        let (team, pos) = (ship.team, ship.pos);
+        let reach = |other: &&mut Ship| {
+            other.is_afloat()
+                && other.team.is_hostile_to(team)
+                && !other.cloaked(tick)
+                && other.pos.distance(pos) <= radius
+        };
+        let caught = world.ships.values_mut().filter(reach);
+        let caught = caught.min_by(|a, b| a.pos.distance(pos).total_cmp(&b.pos.distance(pos)));
+        let caught = caught.ok_or(Refusal::NoTarget)?;
+        caught.slow(100, tick + u64::from(ticks), tick);
+    }
+    let ship = world.ships.get_mut(&id).ok_or(Refusal::Sunk)?;
     let lasting = |percent: u32, ticks: u32| Boost {
         until: tick + u64::from(ticks),
         percent,
@@ -209,6 +224,11 @@ pub(crate) fn use_supply(
         SupplyEffect::Repair { hp } => ship.hp = (ship.hp + hp).min(ship.max_hp(tuning)),
         SupplyEffect::Sprint { percent, ticks } => ship.sprint = Some(lasting(percent, ticks)),
         SupplyEffect::Brace { percent, ticks } => ship.brace = Some(lasting(percent, ticks)),
+        SupplyEffect::Net { .. } => {}
+        SupplyEffect::Smoke { ticks } => ship.cloaked_until = tick + u64::from(ticks),
+        SupplyEffect::Spyglass { radius, ticks } => {
+            ship.spyglass = Some((radius, tick + u64::from(ticks)));
+        }
     }
     ship.mounts[slot] = None;
     ship.supply_ready_at = tick + u64::from(tuning.shop.supply_cooldown_ticks);

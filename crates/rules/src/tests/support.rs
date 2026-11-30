@@ -60,6 +60,12 @@ pub(crate) const TRADE: TradeId = TradeId(0);
 pub(crate) const KIT: SupplyId = SupplyId(0);
 pub(crate) const SPARE_SAILS: SupplyId = SupplyId(1);
 pub(crate) const SANDBAGS: SupplyId = SupplyId(2);
+/// 4타일 안의 가장 가까운 적의 배를 20Tick 동안 세우는 그물입니다.
+pub(crate) const NET: SupplyId = SupplyId(3);
+/// 40Tick 동안 은신하는 연막입니다.
+pub(crate) const SMOKE: SupplyId = SupplyId(4);
+/// 40Tick 동안 6타일 안의 은신한 배를 보는 망원경입니다.
+pub(crate) const SPYGLASS: SupplyId = SupplyId(5);
 pub(crate) const BIG_HULL: HullId = HullId(1);
 pub(crate) const REPAIR: SkillId = SkillId(0);
 pub(crate) const SALVO: SkillId = SkillId(1);
@@ -311,7 +317,7 @@ fn open_sea_tuning() -> Tuning {
     let everything = Stock {
         weapons: [GUN, LONG_GUN, SCATTER_GUN, BOMB, FIRE_GUN].to_vec(),
         gear: [PLANKING, SAILS, CREW, PLATING, BIG_SAILS, HEAVY_PLANKING].to_vec(),
-        supplies: [KIT, SPARE_SAILS, SANDBAGS].to_vec(),
+        supplies: [KIT, SPARE_SAILS, SANDBAGS, NET, SMOKE, SPYGLASS].to_vec(),
         recipes: vec![TWIN_GUNS],
         hulls: vec![HullId(0), BIG_HULL],
         hire: true,
@@ -503,6 +509,15 @@ fn open_sea_tuning() -> Tuning {
             SupplyEffect::Brace {
                 percent: 50,
                 ticks: 20,
+            },
+            SupplyEffect::Net {
+                radius: 4.0,
+                ticks: 20,
+            },
+            SupplyEffect::Smoke { ticks: 40 },
+            SupplyEffect::Spyglass {
+                radius: 6.0,
+                ticks: 40,
             },
         ]
         .into_iter()

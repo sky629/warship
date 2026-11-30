@@ -439,6 +439,16 @@ fn supply_text(effect: SupplyEffect, tick_hz: u32) -> String {
         SupplyEffect::Brace { percent, ticks } => {
             format!("{}초 동안 받는 피해 -{percent}%", secs(ticks))
         }
+        SupplyEffect::Net { radius, ticks } => {
+            format!(
+                "거리 {radius} 안의 가장 가까운 적 배가 {}초 동안 멈춤",
+                secs(ticks)
+            )
+        }
+        SupplyEffect::Smoke { ticks } => format!("{}초 동안 은신", secs(ticks)),
+        SupplyEffect::Spyglass { radius, ticks } => {
+            format!("{}초 동안 거리 {radius} 안의 은신한 배를 봄", secs(ticks))
+        }
     }
 }
 

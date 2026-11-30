@@ -90,6 +90,8 @@ pub enum Refusal {
     RepairNotReady,
     /// 이 배가 임무를 받은 지 얼마 되지 않았습니다.
     MissionNotReady,
+    /// 가까이에 그물을 던질 적의 배가 없습니다.
+    NoTarget,
     /// 적의 스킬 때문에 지금은 스킬을 쓰지 못합니다.
     Silenced,
     /// 가고 있는 길이 없어서 길을 따라 옮겨 가는 스킬을 쓰지 못합니다.

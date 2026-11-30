@@ -47,6 +47,8 @@ pub struct Ship {
     pub silenced_until: u64,
     /// 받는 피해를 대신 받는 보호막의 남은 양과, 보호막이 끝나는 Tick입니다.
     pub shield: Option<(u32, u64)>,
+    /// 망원경으로 은신한 배를 보는 거리와, 그 효과가 끝나는 Tick입니다.
+    pub spyglass: Option<(f32, u64)>,
     /// 이 Tick까지 은신합니다. 은신하지 않은 배는 0입니다.
     pub cloaked_until: u64,
     /// 이 Tick까지 불이 붙어 있습니다. 불이 붙은 적이 없는 배는 0입니다.
@@ -200,6 +202,7 @@ impl Ship {
             assists: 0,
             creep_kills: 0,
             last_input_seq: 0,
+            spyglass: None,
             silenced_until: 0,
             shield: None,
             captain: None,

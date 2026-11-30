@@ -42,8 +42,8 @@ fn vision_of(world: &World, tuning: &Tuning, watcher: Target) -> f32 {
     }
 }
 
-/// 배가 은신한 배를 보는 거리입니다. 단 무기 가운데 가장 먼 `Shot::Lookout`의 거리이고, 그런 무기가 없으면 0입니다.
-fn lookout(ship: &Ship, tuning: &Tuning) -> f32 {
+/// `tick`에 배가 은신한 배를 보는 거리입니다. 단 무기 가운데 가장 먼 `Shot::Lookout`의 거리와, 쓰고 있는 망원경의 거리 가운데 큰 값입니다. 둘 다 없으면 0입니다.
+fn lookout(ship: &Ship, tuning: &Tuning, tick: u64) -> f32 {
     let weapons = ship
         .mounts
         .iter()
@@ -56,11 +56,12 @@ fn lookout(ship: &Ship, tuning: &Tuning) -> f32 {
                 _ => None,
             },
         );
-    radii.fold(0.0, f32::max)
+    let spyglass = ship.spyglass.filter(|(_, until)| *until > tick);
+    radii.fold(spyglass.map_or(0.0, |(radius, _)| radius), f32::max)
 }
 
 /// 적은 아군의 떠 있는 배, NPC 배, 서 있는 건물 가운데 하나의 시야 거리 안에 있으면 보입니다.
-/// 은신한 배는 건물의 시야 거리 안에 있거나, 은신을 보는 무기(`Shot::Lookout`)를 단 배의 그 무기의 거리 안에 있을 때만 보입니다.
+/// 은신한 배는 건물의 시야 거리 안에 있거나, 은신을 보는 무기(`Shot::Lookout`)를 단 배의 그 무기의 거리 안에 있거나, 망원경을 쓰고 있는 배의 망원경의 거리 안에 있을 때만 보입니다.
 pub(crate) fn look(world: &World, tuning: &Tuning, tick: u64) -> Sight {
     let mut seen = [Vec::new(), Vec::new(), Vec::new()];
     for team in [Team::RED, Team::BLUE, Team::WILD] {
@@ -75,7 +76,7 @@ pub(crate) fn look(world: &World, tuning: &Tuning, tick: u64) -> Sight {
                     Target::Ship(id) => world
                         .ships
                         .get(&id)
-                        .map_or(0.0, |ship| lookout(ship, tuning)),
+                        .map_or(0.0, |ship| lookout(ship, tuning, tick)),
                     Target::Creep(_) => 0.0,
                 };
                 (pos, vision, detects)

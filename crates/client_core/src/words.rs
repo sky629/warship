@@ -140,6 +140,11 @@ const NAMES: &[(&str, &str)] = &[
     ("Repair Kit", "수리 도구"),
     ("Spare Canvas", "예비 돛"),
     ("Sandbags", "모래주머니"),
+    ("Shipwright's Chest", "수리공의 궤짝"),
+    ("Dockyard Stores", "조선소 자재"),
+    ("Casting Net", "투망"),
+    ("Smoke Pots", "연막통"),
+    ("Spyglass", "망원경"),
     // 교역품
     ("Timber", "목재"),
     ("Salt", "소금"),
