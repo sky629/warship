@@ -178,6 +178,9 @@ const NAMES: &[(&str, &str)] = &[
     ("Bastion", "철벽 대형"),
     ("Trade Wind", "무역풍"),
     // NPC 배
+    ("Dispatch Run", "물자 심부름"),
+    ("Castaway Rescue", "선원 구출"),
+    ("Captain Rescue", "선장 구출"),
     ("Tower Repair", "타워 수리"),
     ("Harbor Repair", "항구 수리"),
     ("Base Repair", "본진 수리"),

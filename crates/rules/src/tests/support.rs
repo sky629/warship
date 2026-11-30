@@ -495,6 +495,7 @@ fn open_sea_tuning() -> Tuning {
             price: 100,
             reward: 250,
             ports: [0, 0],
+            mission: None,
         }],
         hire: HireSpec {
             price: 100,

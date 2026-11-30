@@ -47,8 +47,8 @@ pub use sim::{Outcome, RoomFull, Sim};
 pub use structures::{Structure, StructureKind};
 pub use tuning::{
     ARMOR_CAP_PERCENT, Camp, CreepSpec, EconomyTuning, GearEffect, GearSpec, GrowthTuning,
-    HireSpec, Hits, HullSpec, Island, MapSpec, Port, Recipe, RepairSpec, ShipTuning, ShopTuning,
-    Shot, SkillEffect, SkillSpec, Stock, StructureSite, StructureSpec, StructureTable,
+    HireSpec, Hits, HullSpec, Island, MapSpec, Mission, Port, Recipe, RepairSpec, ShipTuning,
+    ShopTuning, Shot, SkillEffect, SkillSpec, Stock, StructureSite, StructureSpec, StructureTable,
     SupplyEffect, SupplySpec, TradeSpec, Tuning, Wave, WeaponSpec,
 };
 pub use weapon::{SKIP_TICKS, Target};

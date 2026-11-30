@@ -38,7 +38,7 @@ pub use snapshot::{
 };
 pub use transport::{ClientEvent, ClientTransport, LinkId, PeerKey, ServerEvent, ServerTransport};
 pub use welcome::{
-    Welcome, WireCreepSpec, WireGear, WireHire, WireHits, WireHull, WireIsland, WireRecipe,
-    WireRepair, WireShop, WireShot, WireSkillSpec, WireStructureSpec, WireSupply, WireTrade,
-    WireWeapon,
+    Welcome, WireCreepSpec, WireGear, WireHire, WireHits, WireHull, WireIsland, WireMission,
+    WireRecipe, WireRepair, WireShop, WireShot, WireSkillSpec, WireStructureSpec, WireSupply,
+    WireTrade, WireWeapon,
 };

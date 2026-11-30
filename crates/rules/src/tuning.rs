@@ -295,6 +295,19 @@ pub struct TradeSpec {
     /// 화물을 싣는 교역항입니다. `MapSpec::ports`의 자리이고, 순서는 `Team::index`입니다.
     /// 진영마다 다른 교역항을 적으면 두 진영이 본진에서 같은 거리를 갑니다.
     pub ports: [usize; 2],
+    /// 임무이면 그 수치입니다. 임무는 교역선이 아닌 선체도 받습니다.
+    pub mission: Option<Mission>,
+}
+
+/// 교역 임무의 수치입니다. 임무의 계약은 어느 선체나 사고, 화물을 본진에 가져오면 골드와 함께 경험치를 받습니다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mission {
+    /// 화물을 본진에 가져온 배가 받는 경험치입니다.
+    pub xp: u32,
+    /// 임무의 계약을 산 배가 다음 임무의 계약을 살 수 있을 때까지의 Tick 수입니다.
+    pub cooldown_ticks: u32,
+    /// 화물을 본진에 가져오면 본진에서 나와 자기 진영을 돕는 NPC 배의 종류(`Tuning::creeps`의 행 번호)와 수입니다.
+    pub reinforcement: Option<(usize, u32)>,
 }
 
 /// 무기 한 종류의 수치입니다. 무기마다 다른 점은 모두 이 구조체의 값입니다.
@@ -672,6 +685,14 @@ impl Tuning {
                     trade.name
                 ));
             }
+            let reinforcement = trade.mission.and_then(|mission| mission.reinforcement);
+            if reinforcement.is_some_and(|(creep, count)| creep >= self.creeps.len() || count == 0)
+            {
+                return Err(format!(
+                    "trade {}: the reinforcement is at least one creep of the creep table",
+                    trade.name
+                ));
+            }
         }
         for gear in &self.gear {
             let heavy = |effect: &GearEffect| match *effect {
@@ -940,6 +961,15 @@ impl Default for Tuning {
             price,
             reward,
             ports,
+            mission: None,
+        };
+        let mission = |xp, cooldown_ticks, reinforcement, trade: TradeSpec| TradeSpec {
+            mission: Some(Mission {
+                xp,
+                cooldown_ticks,
+                reinforcement,
+            }),
+            ..trade
         };
         let planking = |max_hp| GearEffect::Planking { max_hp };
         let plating = |armor_percent| GearEffect::Plating { armor_percent };
@@ -1713,6 +1743,16 @@ impl Default for Tuning {
                 trade("Silk", 1200, 1400, [8, 8]),
                 trade("Ivory", 2400, 2700, [6, 4]),
                 trade("Jade", 2400, 2700, [9, 7]),
+                // 임무입니다. 가까운 교역항에 다녀오는 심부름, 상대 쪽의 교역항에서 선원을 데려오는 구출,
+                // 상대 쪽의 먼 교역항에서 선장을 데려와서 전투 갤리온의 지원을 받는 구출입니다.
+                mission(150, 600, None, trade("Dispatch Run", 200, 350, [4, 6])),
+                mission(600, 3600, None, trade("Castaway Rescue", 500, 1400, [6, 4])),
+                mission(
+                    1500,
+                    6000,
+                    Some((5, 1)),
+                    trade("Captain Rescue", 800, 2400, [9, 7]),
+                ),
             ],
             // 피복(HP와 장갑, 무거우면 느려짐), 갑판(HP), 돛(속도, 하나만 적용), 수리공(회복)의 네 계열입니다.
             gear: vec![

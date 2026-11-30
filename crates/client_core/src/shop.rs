@@ -279,11 +279,38 @@ pub fn shop_tabs(welcome: &Welcome, held: &[Option<WireItem>]) -> Vec<ShopTab> {
         let rows = trades.map(|(index, trade)| {
             let port = welcome.shops.get(usize::from(trade.port) + 1);
             let port = port.map_or("?", |port| ko(&port.name));
+            // 임무는 어느 선체나 받고, 보통의 교역은 교역선만 합니다.
+            let (note, detail) = match trade.mission {
+                None => (
+                    format!("{port}까지, 보상 {}g", trade.reward),
+                    "교역선이 본진에서 사서 그 항구에 다녀옵니다".to_string(),
+                ),
+                Some(mission) => {
+                    let helper = mission.reinforcement.and_then(|(creep, count)| {
+                        let creep = welcome.creeps.get(usize::from(creep))?;
+                        Some(format!(
+                            ". 마치면 {} {count}척이 본진에서 나옵니다",
+                            ko(&creep.name)
+                        ))
+                    });
+                    (
+                        format!(
+                            "임무: {port}까지, 보상 {}g, 경험치 {}",
+                            trade.reward, mission.xp
+                        ),
+                        format!(
+                            "어느 선체나 받습니다. 다음 임무는 {}초 뒤에 받습니다{}",
+                            reload(mission.cooldown_ticks),
+                            helper.unwrap_or_default()
+                        ),
+                    )
+                }
+            };
             ShopRow {
                 icon: Icon::new(IconKind::Trade, &trade.name),
                 name: ko(&trade.name).to_string(),
-                note: format!("{port}까지, 보상 {}g", trade.reward),
-                detail: "교역선이 본진에서 사서 그 항구에 내립니다".to_string(),
+                note,
+                detail,
                 price: trade.price,
                 cost: Some(trade.price),
                 order: WireCommand::Contract {

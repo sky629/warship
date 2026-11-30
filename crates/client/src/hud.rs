@@ -449,6 +449,7 @@ fn refusal_text(refusal: WireRefusal) -> &'static str {
         WireRefusal::NotSoldHere => "이 상점은 그것을 팔지 않습니다. 파는 곳은 상점 창에 있습니다",
         WireRefusal::NoHarbor => "그 라인의 우리 항구가 무너졌습니다",
         WireRefusal::NothingToRepair => "수리할 건물이 없습니다",
+        WireRefusal::MissionNotReady => "임무를 받은 지 얼마 되지 않았습니다",
         WireRefusal::RepairNotReady => "우리 진영이 그 수리를 한 지 얼마 되지 않았습니다",
         WireRefusal::CarryingFreight => "교역선에서 내리기 전에 계약이나 화물을 파십시오",
     }

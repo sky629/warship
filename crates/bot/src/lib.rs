@@ -386,8 +386,10 @@ fn errand(sim: &Sim, ship: &Ship, until: u32) -> Option<Errand> {
     } else {
         next_hull(ship, tuning, until).or_else(|| {
             let trades = (0..tuning.trades.len()).map(|index| TradeId(index as u16));
+            // 임무는 받지 않습니다. 교역선은 여러 칸에 실을 수 있는 보통의 교역이 낫습니다.
             let worth = |trade: &TradeId| {
                 let (spec, pos) = port(*trade)?;
+                spec.mission.is_none().then_some(())?;
                 let count = free.min(ship.gold / spec.price.max(1));
                 let profit = spec.reward.saturating_sub(spec.price) * count;
                 (profit > 0).then(|| profit as f32 / pos.distance(base).max(1.0))

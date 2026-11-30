@@ -1,11 +1,12 @@
 //! 교역을 확인합니다. 본진에서 계약을 사고, 교역항에서 화물을 싣고, 본진에 돌아오면 보상을 받습니다.
 //! 본진은 (10, 10)에, 교역항은 (30, 10)에 있습니다. 배는 본진 옆에 500골드를 가지고 있고, 수입은 없습니다.
 
-use super::support::{GUN, Scenario, TRADE};
+use super::support::{BIG_HULL, GUN, Scenario, TRADE};
 use crate::command::{Command, Refusal};
-use crate::ids::{ShipId, Team, TradeId};
+use crate::ids::{HullId, ShipId, Team, TradeId};
 use crate::ship::{Item, Life};
 use crate::structures::StructureKind;
+use crate::tuning::{Mission, TradeSpec};
 
 fn trader() -> (Scenario, ShipId) {
     let mut s = Scenario::with_tuning(|tuning| tuning.economy.income_per_sec = 0);
@@ -109,4 +110,50 @@ fn a_contract_sells_for_half() {
 
     assert_eq!(items(&s, ship)[0], None);
     assert_eq!(s.ship(ship).gold, 450);
+}
+
+#[test]
+fn a_mission_is_taken_by_any_hull_rests_and_pays_xp_and_a_reinforcement() {
+    // 1번 교역은 임무입니다: 100골드에 사고 250골드와 경험치 40을 받고, 100Tick 뒤에 다시 받고, 0번 NPC 배 두 척이 본진에서 나옵니다.
+    let mut s = Scenario::with_tuning(|tuning| {
+        tuning.economy.income_per_sec = 0;
+        let mission = Mission {
+            xp: 40,
+            cooldown_ticks: 100,
+            reinforcement: Some((0, 2)),
+        };
+        tuning.trades.push(TradeSpec {
+            mission: Some(mission),
+            ..tuning.trades[0].clone()
+        });
+    });
+    s.structure_at(StructureKind::Base, Team::RED, 10.0, 10.0);
+    let ship = s.ship_at(Team::RED, 11.0, 10.0);
+    s.set_gold(ship, 1000);
+    s.command(ship, Command::ChangeHull(BIG_HULL));
+    let mission = Command::Contract(TradeId(1));
+
+    assert_eq!(
+        s.command(ship, Command::Contract(TRADE)),
+        Some(Refusal::NotATrader)
+    );
+    assert_eq!(s.command(ship, mission), None);
+    assert_eq!(s.command(ship, mission), Some(Refusal::MissionNotReady));
+    // 임무의 계약을 단 채로 교역선이 아닌 선체로 바꿉니다.
+    assert_eq!(s.command(ship, Command::ChangeHull(HullId(0))), None);
+    assert_eq!(s.command(ship, Command::ChangeHull(BIG_HULL)), None);
+    let gold = s.ship(ship).gold;
+
+    s.sail_to(ship, 28.0, 10.0);
+    s.run_ticks(120);
+    assert_eq!(items(&s, ship)[0], Some(Item::Cargo(TradeId(1))));
+    s.sail_to(ship, 11.0, 10.0);
+    s.run_ticks(120);
+
+    assert_eq!(items(&s, ship)[0], None);
+    assert_eq!(s.ship(ship).gold, gold + 250);
+    assert_eq!(s.ship(ship).xp, 40);
+    let helpers = s.sim.creeps().filter(|creep| creep.team == Team::RED);
+    assert_eq!(helpers.count(), 2);
+    assert_eq!(s.command(ship, mission), None, "the rest is over");
 }

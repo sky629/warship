@@ -361,7 +361,7 @@ pub(crate) fn change_hull(
     if ship.mounts[new.mounts..].iter().any(Option::is_some) {
         return Err(Refusal::MountsInUse);
     }
-    if !new.trader && trade::carries_freight(ship) {
+    if !new.trader && trade::carries_trader_freight(ship, tuning) {
         return Err(Refusal::CarryingFreight);
     }
     let old = tuning.hull(ship.hull);

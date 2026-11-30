@@ -82,6 +82,8 @@ pub enum Refusal {
     NothingToRepair,
     /// 자기 진영이 같은 수리를 한 지 얼마 되지 않았습니다.
     RepairNotReady,
+    /// 이 배가 임무를 받은 지 얼마 되지 않았습니다.
+    MissionNotReady,
 }
 
 /// 배의 명령 하나를 처리합니다. 없는 배의 명령과 이미 처리한 순서 번호의 명령은 무시합니다.
@@ -110,7 +112,7 @@ pub(crate) fn apply(
         Command::Use { slot } => shop::use_supply(world, tuning, tick, id, usize::from(slot)),
         Command::Combine(recipe) => shop::combine(world, tuning, id, recipe),
         Command::ChangeHull(hull) => shop::change_hull(world, tuning, id, hull),
-        Command::Contract(which) => trade::contract(world, tuning, id, which),
+        Command::Contract(which) => trade::contract(world, tuning, tick, id, which),
         Command::Hire { lane } => shop::hire(world, tuning, id, usize::from(lane)),
         Command::Repair { service } => {
             shop::repair_structure(world, tuning, tick, id, usize::from(service))

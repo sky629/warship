@@ -146,6 +146,7 @@ pub enum WireRefusal {
     NotSoldHere,
     NothingToRepair,
     RepairNotReady,
+    MissionNotReady,
 }
 
 impl From<Refusal> for WireRefusal {
@@ -174,6 +175,7 @@ impl From<Refusal> for WireRefusal {
             Refusal::NotSoldHere => WireRefusal::NotSoldHere,
             Refusal::NothingToRepair => WireRefusal::NothingToRepair,
             Refusal::RepairNotReady => WireRefusal::RepairNotReady,
+            Refusal::MissionNotReady => WireRefusal::MissionNotReady,
         }
     }
 }

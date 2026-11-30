@@ -316,6 +316,10 @@ ICONS = [
     # 굽은 엄니와 깎은 보석입니다.
     ("trades", "ivory", [drawn(union(capsule(0.3, 0.72, 0.5, 0.66, 0.085, 0.07), capsule(0.5, 0.66, 0.66, 0.5, 0.07, 0.05), capsule(0.66, 0.5, 0.7, 0.26, 0.05, 0.012)))]),
     ("trades", "jade", [drawn(minus(polygon([(0.5, 0.2), (0.76, 0.42), (0.5, 0.8), (0.24, 0.42)]), polygon([(0.5, 0.32), (0.62, 0.43), (0.5, 0.62), (0.38, 0.43)])))]),
+    # 임무입니다. 봉한 편지, 구명부환, 선장의 모자입니다.
+    ("trades", "dispatch_run", [drawn(minus(box(0.5, 0.5, 0.3, 0.2, 0.02), union(capsule(0.22, 0.33, 0.5, 0.54, 0.012), capsule(0.5, 0.54, 0.78, 0.33, 0.012))))]),
+    ("trades", "castaway_rescue", [drawn(minus(circle(0.5, 0.5, 0.3), union(circle(0.5, 0.5, 0.15), box(0.5, 0.5, 0.33, 0.035, 0.0, 45.0), box(0.5, 0.5, 0.33, 0.035, 0.0, -45.0))))]),
+    ("trades", "captain_rescue", [drawn(union(polygon([(0.14, 0.62), (0.3, 0.3), (0.5, 0.44), (0.7, 0.3), (0.86, 0.62)]), box(0.5, 0.68, 0.38, 0.05, 0.02)))]),
     ("skills", "patch_up", [game("plus")]),
     ("skills", "grapeshot", [drawn(pellets(0.5, 0.52, 0.13))]),
     ("skills", "full_sail", [game("fastForward")]),

@@ -181,6 +181,19 @@ pub struct WireTrade {
     pub price: u32,
     pub reward: u32,
     pub port: u16,
+    /// 임무이면 그 수치입니다. 임무는 교역선이 아닌 선체도 받습니다.
+    pub mission: Option<WireMission>,
+}
+
+/// 교역 임무의 수치입니다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireMission {
+    /// 화물을 본진에 가져온 배가 받는 경험치입니다.
+    pub xp: u32,
+    /// 임무를 받은 배가 다음 임무를 받을 수 있을 때까지의 Tick 수입니다.
+    pub cooldown_ticks: u32,
+    /// 화물을 본진에 가져오면 본진에서 나오는 NPC 배의 종류(`Welcome::creeps`의 자리)와 수입니다.
+    pub reinforcement: Option<(u16, u32)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -532,6 +545,13 @@ impl Welcome {
                     price: trade.price,
                     reward: trade.reward,
                     port: trade.ports[team.index()] as u16,
+                    mission: trade.mission.map(|mission| WireMission {
+                        xp: mission.xp,
+                        cooldown_ticks: mission.cooldown_ticks,
+                        reinforcement: mission
+                            .reinforcement
+                            .map(|(creep, count)| (creep as u16, count)),
+                    }),
                 })
                 .collect(),
             hire: WireHire {

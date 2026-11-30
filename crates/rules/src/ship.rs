@@ -65,6 +65,8 @@ pub struct Ship {
     pub creep_kills: u32,
     /// 마지막으로 처리한 입력의 순서 번호입니다.
     pub last_input_seq: u32,
+    /// 이 Tick부터 임무의 계약을 다시 살 수 있습니다.
+    pub mission_ready_at: u64,
     /// 마지막으로 처리한 명령의 순서 번호입니다.
     pub last_command_seq: u32,
     /// 마지막으로 처리한 명령을 거절한 이유입니다. 그 명령을 실행했으면 없습니다.
@@ -192,6 +194,7 @@ impl Ship {
             assists: 0,
             creep_kills: 0,
             last_input_seq: 0,
+            mission_ready_at: 0,
             last_command_seq: 0,
             refusal: None,
         }

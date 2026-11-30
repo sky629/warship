@@ -617,6 +617,7 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
         price: 60,
         reward: 90,
         port: 1,
+        mission: None,
     });
 
     welcome.supplies.push(WireSupply {
@@ -873,6 +874,7 @@ fn the_mount_row_names_each_item_and_says_what_to_do_with_it() {
         price: 60,
         reward: 90,
         port: 0,
+        mission: None,
     });
     let items = [
         Some(WireItem::Weapon(0)),
