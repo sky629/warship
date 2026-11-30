@@ -13,6 +13,8 @@ pub const SKILL_KEYS: [char; 4] = ['Q', 'W', 'E', 'R'];
 #[derive(Clone, Debug, PartialEq)]
 pub struct HudView {
     pub hull: String,
+    /// 타고 있는 캡틴의 이름입니다.
+    pub captain: Option<String>,
     pub level: u8,
     pub skill_points: u8,
     pub hp: u32,
@@ -90,6 +92,10 @@ pub fn hud_view(welcome: &Welcome, me: &MyShip) -> HudView {
     });
     HudView {
         hull: hull.map_or("?".to_string(), |hull| ko(&hull.name).to_string()),
+        captain: me
+            .captain
+            .and_then(|captain| welcome.captains.get(usize::from(captain)))
+            .map(|captain| ko(&captain.name).to_string()),
         level: me.level,
         skill_points: me.skill_points,
         hp: me.hp,

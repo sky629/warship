@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 
 use crate::command::Refusal;
-use crate::ids::{GearId, HullId, ShipId, SkillId, SupplyId, Team, TradeId, WeaponId};
+use crate::ids::{CaptainId, GearId, HullId, ShipId, SkillId, SupplyId, Team, TradeId, WeaponId};
 use crate::input::PlayerInputs;
 use crate::math::Vec2;
 use crate::nav;
 use crate::structures;
-use crate::tuning::{ARMOR_CAP_PERCENT, GearEffect, Tuning};
+use crate::tuning::{ARMOR_CAP_PERCENT, CaptainSpec, GearEffect, Tuning};
 use crate::weapon::Target;
 use crate::world::World;
 
@@ -65,6 +65,8 @@ pub struct Ship {
     pub creep_kills: u32,
     /// 마지막으로 처리한 입력의 순서 번호입니다.
     pub last_input_seq: u32,
+    /// 타고 있는 캡틴입니다.
+    pub captain: Option<CaptainId>,
     /// 이 Tick부터 임무의 계약을 다시 살 수 있습니다.
     pub mission_ready_at: u64,
     /// 마지막으로 처리한 명령의 순서 번호입니다.
@@ -194,6 +196,7 @@ impl Ship {
             assists: 0,
             creep_kills: 0,
             last_input_seq: 0,
+            captain: None,
             mission_ready_at: 0,
             last_command_seq: 0,
             refusal: None,
@@ -241,13 +244,29 @@ impl Ship {
         specs.flat_map(|gear| gear.effects.iter().copied())
     }
 
-    /// 선체의 최대 HP에 장비가 올린 HP를 더한 값입니다.
+    /// 타고 있는 캡틴의 수치입니다.
+    fn captain_spec<'a>(&self, tuning: &'a Tuning) -> Option<&'a CaptainSpec> {
+        self.captain.and_then(|id| tuning.captain_of(id))
+    }
+
+    /// 선체의 시야 거리에 캡틴이 늘린 거리를 더한 값입니다.
+    pub fn vision(&self, tuning: &Tuning) -> f32 {
+        let captain = self
+            .captain_spec(tuning)
+            .map_or(0.0, |captain| captain.vision);
+        tuning.hull(self.hull).vision + captain
+    }
+
+    /// 선체의 최대 HP에 장비와 캡틴이 올린 HP를 더한 값입니다.
     pub fn max_hp(&self, tuning: &Tuning) -> u32 {
         let planking = self.gear_effects(tuning).map(|effect| match effect {
             GearEffect::Planking { max_hp } => max_hp,
             _ => 0,
         });
-        tuning.hull(self.hull).max_hp + planking.sum::<u32>()
+        let captain = self
+            .captain_spec(tuning)
+            .map_or(0, |captain| captain.max_hp);
+        tuning.hull(self.hull).max_hp + planking.sum::<u32>() + captain
     }
 
     /// `tick`에 이 배가 1초에 가는 거리입니다. 선체의 속도에 가장 큰 돛 장비와 속도 스킬의 백분율을 더하고 무거운 장비의 백분율을 빼서 정하고, 적의 감속 스킬의 백분율만큼 줄입니다.
@@ -261,7 +280,9 @@ impl Ship {
             _ => 0,
         });
         let sails = sails.max().unwrap_or(0);
-        let percent = 100 + sails + Boost::percent_at(self.sprint, tick);
+        let captain = self.captain_spec(tuning);
+        let captain = captain.map_or(0, |captain| captain.speed_percent);
+        let percent = 100 + sails + captain + Boost::percent_at(self.sprint, tick);
         let percent = percent.saturating_sub(drag.sum::<u32>());
         let kept = 100 - Boost::percent_at(self.snare, tick).min(100);
         tuning.hull(self.hull).speed * (percent * kept) as f32 / 10_000.0
@@ -273,7 +294,9 @@ impl Ship {
             GearEffect::Crew { repair_per_sec } => repair_per_sec,
             _ => 0,
         });
-        tuning.hull(self.hull).repair_per_sec + crew.sum::<u32>()
+        let captain = self.captain_spec(tuning);
+        let captain = captain.map_or(0, |captain| captain.repair_per_sec);
+        tuning.hull(self.hull).repair_per_sec + crew.sum::<u32>() + captain
     }
 
     /// `tick`에 이 배에 닿은 `amount`의 피해 가운데 실제로 HP에서 빠지는 양입니다.

@@ -108,6 +108,7 @@ fn welcome() -> Welcome {
             count: 2,
         },
         repairs: Vec::new(),
+        captains: Vec::new(),
         shops: Vec::new(),
         ports: Vec::new(),
         camps: Vec::new(),
@@ -140,6 +141,7 @@ fn ship(id: u32, x: f32) -> WireShip {
                 rank: 0,
                 ready_at: 0,
             }],
+            captain: None,
             supply_ready_at: 0,
             last_command_seq: 0,
             refusal: None,
@@ -450,6 +452,7 @@ fn the_frame_shows_my_hull_mounts_skills_and_the_last_refusal() {
         own: Some(WireOwn {
             gold: 250,
             xp: 320,
+            captain: Some(0),
             skill_points: 2,
             skills: vec![WireSkill {
                 rank: 1,
@@ -638,6 +641,7 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
         hulls: Vec::new(),
         hire: false,
         repair: false,
+        captains: Vec::new(),
     };
     welcome.shops = vec![
         WireShop {
@@ -1034,6 +1038,7 @@ fn the_ship_panel_shows_hp_the_xp_of_this_level_and_the_skill_slots() {
     };
     let expected = HudView {
         hull: "small".to_string(),
+        captain: None,
         level: 2,
         skill_points: 1,
         hp: 500,

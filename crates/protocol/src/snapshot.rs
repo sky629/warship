@@ -105,6 +105,8 @@ pub struct WireOwn {
     pub skill_points: u8,
     /// `Welcome::skills`와 같은 순서입니다.
     pub skills: Vec<WireSkill>,
+    /// 타고 있는 캡틴입니다. `Welcome::captains`의 자리입니다.
+    pub captain: Option<u16>,
     /// 이 Tick부터 소모품을 다시 쓸 수 있습니다.
     pub supply_ready_at: u64,
     /// 서버가 마지막으로 처리한 이 배의 명령 순서 번호입니다.
@@ -147,6 +149,9 @@ pub enum WireRefusal {
     NothingToRepair,
     RepairNotReady,
     MissionNotReady,
+    HasCaptain,
+    CaptainTaken,
+    NoCaptain,
 }
 
 impl From<Refusal> for WireRefusal {
@@ -176,6 +181,9 @@ impl From<Refusal> for WireRefusal {
             Refusal::NothingToRepair => WireRefusal::NothingToRepair,
             Refusal::RepairNotReady => WireRefusal::RepairNotReady,
             Refusal::MissionNotReady => WireRefusal::MissionNotReady,
+            Refusal::HasCaptain => WireRefusal::HasCaptain,
+            Refusal::CaptainTaken => WireRefusal::CaptainTaken,
+            Refusal::NoCaptain => WireRefusal::NoCaptain,
         }
     }
 }
@@ -407,6 +415,7 @@ fn wire_ship(ship: &Ship, viewer: Team, tuning: &Tuning, tick: u64) -> WireShip 
                     ready_at: skill.ready_at,
                 })
                 .collect(),
+            captain: ship.captain.map(|captain| captain.0),
             supply_ready_at: ship.supply_ready_at,
             last_command_seq: ship.last_command_seq,
             refusal: ship.refusal.map(WireRefusal::from),

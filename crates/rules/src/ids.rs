@@ -44,6 +44,10 @@ pub struct SupplyId(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TradeId(pub u16);
 
+/// `Tuning::captains`의 행 번호입니다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CaptainId(pub u16);
+
 /// 개체가 편들어 싸우는 쪽입니다. 플레이어의 진영은 `RED`와 `BLUE`이고, `WILD`는 두 진영 모두와 싸우는 중립 몬스터의 쪽입니다.
 ///
 /// 「누가 누구를 공격할 수 있는가」는 `is_hostile_to`로 판정합니다.

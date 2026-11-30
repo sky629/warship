@@ -41,6 +41,8 @@ pub struct Welcome {
     pub hire: WireHire,
     /// 상점에서 하는 건물의 수리입니다.
     pub repairs: Vec<WireRepair>,
+    /// 교역항에서 고용하는 캡틴입니다.
+    pub captains: Vec<WireCaptain>,
     /// 상점마다 파는 것입니다. 첫 번째는 자기 진영의 본진과 항구이고, 그 뒤는 `ports`의 순서입니다.
     pub shops: Vec<WireShop>,
     /// 스킬 표입니다. 스냅샷의 스킬 목록과 같은 순서이고, 선체마다 이 가운데 일부를 씁니다.
@@ -139,6 +141,8 @@ pub struct WireShop {
     pub hire: bool,
     /// 자기 진영의 건물을 수리해 주는지입니다.
     pub repair: bool,
+    /// 이 상점에서 고용하는 캡틴입니다. `Welcome::captains`의 자리입니다.
+    pub captains: Vec<u16>,
 }
 
 impl WireShop {
@@ -152,8 +156,18 @@ impl WireShop {
             hulls: stock.hulls.iter().map(|id| id.0).collect(),
             hire: stock.hire,
             repair: stock.repair,
+            captains: stock.captains.iter().map(|id| id.0).collect(),
         }
     }
+}
+
+/// 고용하는 캡틴 한 사람입니다. 배 한 척은 캡틴을 한 사람만 태우고, 캡틴 한 사람은 배 한 척만 탑니다.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireCaptain {
+    pub name: String,
+    pub price: u32,
+    /// 캡틴이 배에 주는 효과를 설명하는 글입니다.
+    pub effect: String,
 }
 
 /// 건물의 수리 하나입니다. 값을 내면 자기 진영의 그 종류의 건물 가운데 가장 많이 상한 건물의 HP를 `hp`만큼 채웁니다.
@@ -559,6 +573,25 @@ impl Welcome {
                 creep: tuning.hire.creep as u16,
                 count: tuning.hire.count,
             },
+            captains: tuning
+                .captains
+                .iter()
+                .map(|captain| {
+                    let effects = [
+                        (captain.max_hp > 0).then(|| format!("HP +{}", captain.max_hp)),
+                        (captain.speed_percent > 0)
+                            .then(|| format!("속도 +{}%", captain.speed_percent)),
+                        (captain.repair_per_sec > 0)
+                            .then(|| format!("1초에 HP +{}", captain.repair_per_sec)),
+                        (captain.vision > 0.0).then(|| format!("시야 +{}", captain.vision)),
+                    ];
+                    WireCaptain {
+                        name: captain.name.to_string(),
+                        price: captain.price,
+                        effect: effects.into_iter().flatten().collect::<Vec<_>>().join(", "),
+                    }
+                })
+                .collect(),
             repairs: tuning
                 .repairs
                 .iter()

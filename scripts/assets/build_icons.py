@@ -351,6 +351,7 @@ ICONS = [
     ("skills", "bastion", [drawn(minus(polygon([(0.2, 0.18), (0.8, 0.18), (0.8, 0.5), (0.5, 0.86), (0.2, 0.5)]), union(box(0.5, 0.44, 0.15, 0.04, 0.01), box(0.5, 0.44, 0.04, 0.15, 0.01))))]),
     ("skills", "trade_wind", [drawn(union(polygon([(0.56, 0.2), (0.86, 0.66), (0.56, 0.66)]), capsule(0.52, 0.16, 0.52, 0.78, 0.02), capsule(0.12, 0.36, 0.42, 0.36, 0.028), capsule(0.16, 0.52, 0.42, 0.52, 0.028), capsule(0.4, 0.8, 0.9, 0.8, 0.03)))]),
     ("hire", "sea_raider", [board("skull")]),
+    ("hire", "captain", [drawn(union(polygon([(0.14, 0.56), (0.3, 0.24), (0.5, 0.38), (0.7, 0.24), (0.86, 0.56)]), box(0.5, 0.62, 0.38, 0.05, 0.02), circle(0.5, 0.8, 0.07)))]),
     ("hire", "tower_repair", [drawn(moved(scaled(hammer(), 0.8), -0.12, 0.02)), drawn(box(0.7, 0.5, 0.09, 0.2, 0.01)), drawn(box(0.7, 0.27, 0.12, 0.04, 0.01))]),
     ("hire", "harbor_repair", [drawn(moved(scaled(hammer(), 0.8), -0.12, 0.02)), drawn(hook(0.7, 0.5, 1.6))]),
     ("hire", "base_repair", [drawn(moved(scaled(hammer(), 0.8), -0.12, 0.02)), drawn(mark("crown"))]),

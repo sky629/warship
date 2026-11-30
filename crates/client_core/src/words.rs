@@ -181,6 +181,16 @@ const NAMES: &[(&str, &str)] = &[
     ("Dispatch Run", "물자 심부름"),
     ("Castaway Rescue", "선원 구출"),
     ("Captain Rescue", "선장 구출"),
+    ("Bosun", "갑판장"),
+    ("Gunner's Mate", "포술 부사관"),
+    ("Quartermaster", "조타장"),
+    ("Old Admiral", "노제독"),
+    ("Sea Legend", "바다의 전설"),
+    ("Greenhorn Mate", "풋내기 항해사"),
+    ("Lookout", "망꾼"),
+    ("Privateer Captain", "사략 선장"),
+    ("Navigator", "항해장"),
+    ("Storm Rider", "폭풍의 선장"),
     ("Tower Repair", "타워 수리"),
     ("Harbor Repair", "항구 수리"),
     ("Base Repair", "본진 수리"),
@@ -227,6 +237,7 @@ mod tests {
         names.extend(tuning.trades.iter().map(|trade| trade.name));
         names.extend(tuning.creeps.iter().map(|creep| creep.name));
         names.extend(tuning.repairs.iter().map(|repair| repair.name));
+        names.extend(tuning.captains.iter().map(|captain| captain.name));
         names.extend(tuning.map.ports.iter().map(|port| port.name));
         let missing: Vec<&str> = names.into_iter().filter(|name| ko(name) == *name).collect();
         assert_eq!(missing, Vec::<&str>::new());

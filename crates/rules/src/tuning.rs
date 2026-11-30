@@ -3,7 +3,7 @@
 //! 거리의 단위는 타일이고, 시간의 단위는 수치마다 적혀 있습니다(초 또는 Tick).
 //! 기본 수치(`Tuning::default`)는 프로토타입용 값이고, 배와 무기의 이름과 맵의 배치는 이 게임에서 새로 지은 것입니다.
 
-use crate::ids::{GearId, HullId, RecipeId, SkillId, SupplyId, Team, TradeId, WeaponId};
+use crate::ids::{CaptainId, GearId, HullId, RecipeId, SkillId, SupplyId, Team, TradeId, WeaponId};
 use crate::math::Vec2;
 use crate::nav;
 use crate::ship::MOUNTS;
@@ -34,6 +34,8 @@ pub struct Tuning {
     pub hire: HireSpec,
     /// 상점에서 하는 건물의 수리입니다.
     pub repairs: Vec<RepairSpec>,
+    /// 교역항에서 고용하는 캡틴입니다.
+    pub captains: Vec<CaptainSpec>,
     /// 자기 진영의 본진과 항구가 파는 것입니다.
     pub home_stock: Stock,
     pub shop: ShopTuning,
@@ -100,6 +102,8 @@ pub struct Stock {
     pub hire: bool,
     /// 자기 진영의 건물을 수리해 주는지입니다.
     pub repair: bool,
+    /// 이 상점에서 고용하는 캡틴입니다.
+    pub captains: Vec<CaptainId>,
 }
 
 /// 어느 진영의 것도 아닌 항구입니다. 어느 진영의 배나 여기서 상점을 쓰고, 교역의 계약을 화물로 바꿉니다.
@@ -117,6 +121,22 @@ pub struct HireSpec {
     /// `Tuning::creeps`의 행 번호입니다.
     pub creep: usize,
     pub count: u8,
+}
+
+/// 고용하는 캡틴 한 사람의 수치입니다. 배 한 척은 캡틴을 한 사람만 태우고, 캡틴 한 사람은 방 전체에서 배 한 척만 탑니다.
+/// 캡틴은 칸을 차지하지 않고, 타고 있는 동안 배에 효과를 줍니다. 배가 가라앉거나 선체를 바꾸어도 남습니다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CaptainSpec {
+    pub name: &'static str,
+    pub price: u32,
+    /// 최대 HP를 올립니다.
+    pub max_hp: u32,
+    /// 속도를 백분율만큼 올립니다. 돛 장비와 더해집니다.
+    pub speed_percent: u32,
+    /// 떠 있는 동안 1초마다 HP를 회복합니다.
+    pub repair_per_sec: u32,
+    /// 시야 거리를 늘립니다.
+    pub vision: f32,
 }
 
 /// 건물의 수리 하나입니다. 값을 내면 자기 진영의 서 있는 `kinds`의 건물 가운데 HP의 비율이 가장 낮은 건물의 HP를 `hp`만큼 채웁니다.
@@ -497,6 +517,11 @@ impl Tuning {
     }
 
     /// 교역 표에 있는 번호이면 그 교역입니다.
+    /// 캡틴 표에 있는 번호이면 그 캡틴입니다.
+    pub fn captain_of(&self, id: CaptainId) -> Option<&CaptainSpec> {
+        self.captains.get(usize::from(id.0))
+    }
+
     pub fn trade_of(&self, id: TradeId) -> Option<&TradeSpec> {
         self.trades.get(usize::from(id.0))
     }
@@ -645,6 +670,10 @@ impl Tuning {
             };
             let known = stock.weapons.iter().all(sold)
                 && stock.gear.iter().all(|id| self.gear_of(*id).is_some())
+                && stock
+                    .captains
+                    .iter()
+                    .all(|id| self.captain_of(*id).is_some())
                 && stock
                     .supplies
                     .iter()
@@ -970,6 +999,14 @@ impl Default for Tuning {
                 reinforcement,
             }),
             ..trade
+        };
+        let captain = |name, price, max_hp, speed_percent, repair_per_sec, vision| CaptainSpec {
+            name,
+            price,
+            max_hp,
+            speed_percent,
+            repair_per_sec,
+            vision,
         };
         let planking = |max_hp| GearEffect::Planking { max_hp };
         let plating = |armor_percent| GearEffect::Plating { armor_percent };
@@ -2004,12 +2041,26 @@ impl Default for Tuning {
                 hulls: Vec::new(),
                 hire: false,
                 repair: true,
+                captains: Vec::new(),
             },
             hire: HireSpec {
                 price: 1300,
                 creep: 1,
                 count: 2,
             },
+            // 값이 같은 단계에서는 효과의 방향이 다릅니다. 앞의 다섯은 북쪽의 모퉁이 교역항이, 뒤의 다섯은 남쪽의 모퉁이 교역항이 고용해 줍니다.
+            captains: vec![
+                captain("Bosun", 2500, 150, 0, 2, 0.0),
+                captain("Gunner's Mate", 2500, 150, 3, 0, 0.0),
+                captain("Quartermaster", 5000, 200, 5, 2, 1.0),
+                captain("Old Admiral", 22000, 1000, 5, 10, 0.0),
+                captain("Sea Legend", 45000, 2000, 12, 20, 3.0),
+                captain("Greenhorn Mate", 2500, 0, 6, 0, 0.0),
+                captain("Lookout", 2500, 0, 0, 0, 2.0),
+                captain("Privateer Captain", 6500, 400, 6, 0, 0.0),
+                captain("Navigator", 14500, 0, 14, 0, 2.0),
+                captain("Storm Rider", 44000, 1000, 16, 10, 5.0),
+            ],
             repairs: vec![
                 RepairSpec {
                     name: "Tower Repair",
@@ -2360,6 +2411,16 @@ impl Default for Tuning {
                 port.stock.hulls = hulls;
                 // 가장 비싼 장비는 큰 선체를 바꾸어 주는 두 교역항이 팝니다.
                 port.stock.gear = [6, 7, 15].map(GearId).to_vec();
+            }
+        }
+        // 캡틴은 모퉁이의 교역항 네 곳이 고용해 줍니다. 북쪽의 둘과 남쪽의 둘이 각각 같은 캡틴을 내놓아서, 두 진영이 같은 거리를 갑니다.
+        for (names, captains) in [
+            (["Frost Haven", "Amber Quay"], 0..5),
+            (["Coral Cove", "Ember Bay"], 5..10),
+        ] {
+            let ports = tuning.map.ports.iter_mut();
+            for port in ports.filter(|port| names.contains(&port.name)) {
+                port.stock.captains = captains.clone().map(CaptainId).collect();
             }
         }
         tuning

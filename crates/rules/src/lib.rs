@@ -35,8 +35,8 @@ mod tests;
 pub use command::{Command, Refusal};
 pub use creep::Creep;
 pub use ids::{
-    CreepId, GearId, HullId, RecipeId, ShipId, SkillId, StructureId, SupplyId, Team, TradeId,
-    WeaponId,
+    CaptainId, CreepId, GearId, HullId, RecipeId, ShipId, SkillId, StructureId, SupplyId, Team,
+    TradeId, WeaponId,
 };
 pub use input::{PlayerInput, PlayerInputs, Waypoint};
 pub use math::Vec2;
@@ -46,9 +46,9 @@ pub use shop::{Assembly, assembly};
 pub use sim::{Outcome, RoomFull, Sim};
 pub use structures::{Structure, StructureKind};
 pub use tuning::{
-    ARMOR_CAP_PERCENT, Camp, CreepSpec, EconomyTuning, GearEffect, GearSpec, GrowthTuning,
-    HireSpec, Hits, HullSpec, Island, MapSpec, Mission, Port, Recipe, RepairSpec, ShipTuning,
-    ShopTuning, Shot, SkillEffect, SkillSpec, Stock, StructureSite, StructureSpec, StructureTable,
-    SupplyEffect, SupplySpec, TradeSpec, Tuning, Wave, WeaponSpec,
+    ARMOR_CAP_PERCENT, Camp, CaptainSpec, CreepSpec, EconomyTuning, GearEffect, GearSpec,
+    GrowthTuning, HireSpec, Hits, HullSpec, Island, MapSpec, Mission, Port, Recipe, RepairSpec,
+    ShipTuning, ShopTuning, Shot, SkillEffect, SkillSpec, Stock, StructureSite, StructureSpec,
+    StructureTable, SupplyEffect, SupplySpec, TradeSpec, Tuning, Wave, WeaponSpec,
 };
 pub use weapon::{SKIP_TICKS, Target};

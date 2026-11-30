@@ -1,11 +1,11 @@
 //! 장비와 무기의 조합을 확인합니다. 무기와 장비는 같은 칸을 나누어 씁니다. 배는 자기 진영의 본진 옆에 2000골드를 가지고 있습니다.
 
 use super::support::{
-    BIG_GUN, BIG_HULL, BIG_SAILS, BRACE, CREW, GUN, HEAVY_PLANKING, LONG_GUN, PLANKING, PLATING,
-    SAILS, Scenario, TWIN_GUNS, assert_close,
+    BIG_GUN, BIG_HULL, BIG_SAILS, BRACE, CREW, GUN, HEAVY_PLANKING, LONG_GUN, MATE, PILOT,
+    PLANKING, PLATING, SAILS, Scenario, TWIN_GUNS, assert_close,
 };
 use crate::command::{Command, Refusal};
-use crate::ids::{GearId, HullId, RecipeId, ShipId, Team, WeaponId};
+use crate::ids::{CaptainId, GearId, HullId, RecipeId, ShipId, Team, WeaponId};
 use crate::ship::Item;
 use crate::shop::assembly;
 use crate::structures::StructureKind;
@@ -285,4 +285,49 @@ fn an_assembly_counts_the_parts_of_a_missing_part_that_is_itself_combined() {
     // 팔지도 않고 조합도 없는 재료는 구할 수 없습니다.
     let odd = [recipe(7, 1, 50)];
     assert_eq!(assembly(&odd, &sold, RecipeId(0), &[None]), None);
+}
+
+#[test]
+fn a_captain_rides_one_ship_gives_its_effects_and_leaves_for_half_the_price() {
+    // 캡틴 `MATE`는 최대 HP +500, `PILOT`은 속도 +50%와 시야 +3입니다. 둘 다 200골드입니다.
+    let (mut s, ship) = customer();
+    let other = s.ship_at(Team::RED, 11.0, 11.0);
+    s.set_gold(other, 2000);
+    let tuning = s.sim.tuning().clone();
+    let tick = s.sim.tick();
+    let speed = s.ship(ship).speed(&tuning, tick);
+    let vision = s.ship(ship).vision(&tuning);
+    s.set_ship_hp(ship, 500);
+
+    assert_eq!(s.command(ship, Command::HireCaptain(MATE)), None);
+    assert_eq!(s.ship(ship).max_hp(&tuning), 1500);
+    assert_eq!(s.ship(ship).hp, 750, "the share of hp stays");
+    assert_eq!(s.ship(ship).gold, 1800);
+    assert_eq!(
+        s.command(ship, Command::HireCaptain(PILOT)),
+        Some(Refusal::HasCaptain)
+    );
+    assert_eq!(
+        s.command(other, Command::HireCaptain(MATE)),
+        Some(Refusal::CaptainTaken)
+    );
+    assert_eq!(
+        s.command(other, Command::HireCaptain(CaptainId(9))),
+        Some(Refusal::UnknownItem)
+    );
+    assert_eq!(
+        s.command(other, Command::DismissCaptain),
+        Some(Refusal::NoCaptain)
+    );
+
+    assert_eq!(s.command(other, Command::HireCaptain(PILOT)), None);
+    assert_close(s.ship(other).speed(&tuning, tick), speed * 1.5);
+    assert_close(s.ship(other).vision(&tuning), vision + 3.0);
+
+    // 내보낸 캡틴은 다른 배가 고용합니다.
+    assert_eq!(s.command(ship, Command::DismissCaptain), None);
+    assert_eq!(s.ship(ship).gold, 1900);
+    assert_eq!((s.ship(ship).hp, s.ship(ship).max_hp(&tuning)), (500, 1000));
+    assert_eq!(s.command(other, Command::DismissCaptain), None);
+    assert_eq!(s.command(other, Command::HireCaptain(MATE)), None);
 }

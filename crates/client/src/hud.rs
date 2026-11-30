@@ -284,6 +284,9 @@ pub fn show_hud(
         parent.spawn(title).with_children(|title| {
             title.spawn(words(view.hull.clone(), 17.0, TEXT));
             title.spawn(words(format!("레벨 {}", view.level), 14.0, GOLD));
+            if let Some(captain) = &view.captain {
+                title.spawn(words(format!("캡틴 {captain}"), 14.0, TEXT));
+            }
             let hp = format!("HP {} / {}", view.hp, view.max_hp);
             title.spawn(words(hp, 14.0, TEXT));
             if view.skill_points > 0 {
@@ -449,6 +452,9 @@ fn refusal_text(refusal: WireRefusal) -> &'static str {
         WireRefusal::NotSoldHere => "이 상점은 그것을 팔지 않습니다. 파는 곳은 상점 창에 있습니다",
         WireRefusal::NoHarbor => "그 라인의 우리 항구가 무너졌습니다",
         WireRefusal::NothingToRepair => "수리할 건물이 없습니다",
+        WireRefusal::HasCaptain => "캡틴이 이미 타고 있습니다. 먼저 내보내십시오",
+        WireRefusal::CaptainTaken => "그 캡틴은 다른 배에 타고 있습니다",
+        WireRefusal::NoCaptain => "타고 있는 캡틴이 없습니다",
         WireRefusal::MissionNotReady => "임무를 받은 지 얼마 되지 않았습니다",
         WireRefusal::RepairNotReady => "우리 진영이 그 수리를 한 지 얼마 되지 않았습니다",
         WireRefusal::CarryingFreight => "교역선에서 내리기 전에 계약이나 화물을 파십시오",

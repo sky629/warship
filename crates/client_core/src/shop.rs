@@ -222,6 +222,32 @@ pub fn shop_tabs(welcome: &Welcome, held: &[Option<WireItem>]) -> Vec<ShopTab> {
                 order: WireCommand::Hire { lane: index as u8 },
             });
         }
+        for &index in &shop.captains {
+            let Some(captain) = welcome.captains.get(usize::from(index)) else {
+                continue;
+            };
+            rows.push(ShopRow {
+                icon: Icon::new(IconKind::Hire, "captain"),
+                name: format!("캡틴 {}", ko(&captain.name)),
+                note: captain.effect.clone(),
+                detail: "배 한 척에 캡틴 한 사람이 탑니다. 다른 배에 탄 캡틴은 고용하지 못합니다"
+                    .to_string(),
+                price: captain.price,
+                cost: Some(captain.price),
+                order: WireCommand::HireCaptain { captain: index },
+            });
+        }
+        if !shop.captains.is_empty() {
+            rows.push(ShopRow {
+                icon: Icon::new(IconKind::Hire, "captain"),
+                name: "캡틴 내보내기".to_string(),
+                note: "타고 있는 캡틴의 값의 일부를 돌려받습니다".to_string(),
+                detail: "내보낸 캡틴은 다른 배가 고용할 수 있습니다".to_string(),
+                price: 0,
+                cost: None,
+                order: WireCommand::DismissCaptain,
+            });
+        }
         let repairs = welcome.repairs.iter().enumerate();
         for (index, repair) in repairs.filter(|_| shop.repair) {
             rows.push(ShopRow {

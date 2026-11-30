@@ -1,7 +1,7 @@
 //! 상점입니다. 자기 진영의 서 있는 본진과 항구 가까이에 떠 있는 배가 무기와 장비를 사고팔고, 무기를 조합하고, 선체를 바꿉니다. 본진 가까이에서는 수리를 받습니다.
 
 use crate::command::Refusal;
-use crate::ids::{GearId, HullId, RecipeId, ShipId, SkillId, SupplyId, Team, WeaponId};
+use crate::ids::{CaptainId, GearId, HullId, RecipeId, ShipId, SkillId, SupplyId, Team, WeaponId};
 use crate::ship::{Boost, Item, Mount, Ship};
 use crate::structures::StructureKind;
 use crate::trade;
@@ -18,6 +18,7 @@ pub(crate) enum Ware {
     Hull(HullId),
     Hire,
     Repair,
+    Captain(CaptainId),
 }
 
 impl Stock {
@@ -30,6 +31,7 @@ impl Stock {
             Ware::Hull(id) => self.hulls.contains(&id),
             Ware::Hire => self.hire,
             Ware::Repair => self.repair,
+            Ware::Captain(id) => self.captains.contains(&id),
         }
     }
 }
@@ -453,5 +455,52 @@ pub(crate) fn repair_structure(
         .retain(|entry| !(entry.0 == team && entry.1 == service));
     let ready = tick + u64::from(spec.cooldown_ticks);
     world.repairs.push((team, service, ready));
+    Ok(())
+}
+
+/// 캡틴을 고용해서 태웁니다. 캡틴 한 사람은 방 전체에서 배 한 척만 탑니다. HP는 최대 HP에 대한 비율을 유지합니다.
+pub(crate) fn hire_captain(
+    world: &mut World,
+    tuning: &Tuning,
+    id: ShipId,
+    captain: CaptainId,
+) -> Result<(), Refusal> {
+    let spec = tuning.captain_of(captain).ok_or(Refusal::UnknownItem)?;
+    buyer(world, tuning, id, Ware::Captain(captain))?;
+    if world
+        .ships
+        .values()
+        .any(|ship| ship.captain == Some(captain))
+    {
+        return Err(Refusal::CaptainTaken);
+    }
+    let ship = world.ships.get_mut(&id).ok_or(Refusal::Sunk)?;
+    if ship.captain.is_some() {
+        return Err(Refusal::HasCaptain);
+    }
+    if ship.gold < spec.price {
+        return Err(Refusal::NotEnoughGold);
+    }
+    let before = ship.max_hp(tuning);
+    ship.gold -= spec.price;
+    ship.captain = Some(captain);
+    keep_hp_share(ship, tuning, before);
+    Ok(())
+}
+
+/// 타고 있는 캡틴을 내보내고 값의 일부를 돌려받습니다. 어느 상점에서나 합니다. 내보낸 캡틴은 다른 배가 고용할 수 있습니다.
+pub(crate) fn dismiss_captain(
+    world: &mut World,
+    tuning: &Tuning,
+    id: ShipId,
+) -> Result<(), Refusal> {
+    let ship = customer(world, tuning, id)?;
+    let captain = ship.captain.ok_or(Refusal::NoCaptain)?;
+    let before = ship.max_hp(tuning);
+    ship.captain = None;
+    ship.gold += tuning
+        .captain_of(captain)
+        .map_or(0, |spec| refund(spec.price, tuning));
+    keep_hp_share(ship, tuning, before);
     Ok(())
 }

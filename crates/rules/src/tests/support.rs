@@ -4,20 +4,20 @@
 use crate::command::{Command, Refusal};
 use crate::creep::Creep;
 use crate::ids::{
-    CreepId, GearId, HullId, RecipeId, ShipId, SkillId, StructureId, SupplyId, Team, TradeId,
-    WeaponId,
+    CaptainId, CreepId, GearId, HullId, RecipeId, ShipId, SkillId, StructureId, SupplyId, Team,
+    TradeId, WeaponId,
 };
 use crate::input::{PlayerInput, PlayerInputs, Waypoint};
 use crate::math::Vec2;
 use crate::ship::{Item, Mount, Ship};
 use crate::sim::Sim;
 use crate::structures::{Structure, StructureKind};
+use crate::tuning::{CaptainSpec, HireSpec, Port, RepairSpec, Stock};
 use crate::tuning::{
     CreepSpec, EconomyTuning, GearEffect, GearSpec, GrowthTuning, Hits, HullSpec, MapSpec, Recipe,
     ShipTuning, ShopTuning, Shot, SkillEffect, SkillSpec, StructureSpec, StructureTable,
     SupplyEffect, SupplySpec, TradeSpec, Tuning, WeaponSpec,
 };
-use crate::tuning::{HireSpec, Port, RepairSpec, Stock};
 
 /// 사거리 5, 피해 10, 쿨다운 10Tick이고 배와 건물을 쏘는 포입니다. 포탄은 한 Tick에 1타일을 납니다.
 pub(crate) const GUN: WeaponId = WeaponId(0);
@@ -43,6 +43,10 @@ pub(crate) const LOOKOUT_GUN: WeaponId = WeaponId(9);
 pub(crate) const LEECH_GUN: WeaponId = WeaponId(10);
 /// 플레이어의 배만 쏘는 포입니다.
 pub(crate) const HUNTER_GUN: WeaponId = WeaponId(11);
+/// 최대 HP +500, 1초에 HP +5의 캡틴입니다. 200골드입니다.
+pub(crate) const MATE: CaptainId = CaptainId(0);
+/// 속도 +50%, 시야 +3의 캡틴입니다. 200골드입니다.
+pub(crate) const PILOT: CaptainId = CaptainId(1);
 pub(crate) const TWIN_GUNS: RecipeId = RecipeId(0);
 pub(crate) const PLANKING: GearId = GearId(0);
 pub(crate) const SAILS: GearId = GearId(1);
@@ -307,6 +311,7 @@ fn open_sea_tuning() -> Tuning {
         hulls: vec![HullId(0), BIG_HULL],
         hire: true,
         repair: true,
+        captains: vec![MATE, PILOT],
     };
     Tuning {
         home_stock: everything,
@@ -502,6 +507,24 @@ fn open_sea_tuning() -> Tuning {
             creep: 0,
             count: 2,
         },
+        captains: vec![
+            CaptainSpec {
+                name: "mate",
+                price: 200,
+                max_hp: 500,
+                speed_percent: 0,
+                repair_per_sec: 5,
+                vision: 0.0,
+            },
+            CaptainSpec {
+                name: "pilot",
+                price: 200,
+                max_hp: 0,
+                speed_percent: 50,
+                repair_per_sec: 0,
+                vision: 3.0,
+            },
+        ],
         repairs: vec![RepairSpec {
             name: "tower repair",
             kinds: vec![StructureKind::Tower],

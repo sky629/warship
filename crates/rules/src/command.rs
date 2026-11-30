@@ -3,7 +3,9 @@
 //! 클라이언트는 명령마다 순서 번호를 붙여서 보냅니다. 규칙은 이미 처리한 번호보다 크지 않은 명령을 무시하고,
 //! 처리한 명령의 번호와 거절한 이유를 배에 적어 둡니다. 모든 조건(골드, 상점과의 거리, 빈 칸, 쿨다운)은 여기서 검사합니다.
 
-use crate::ids::{GearId, HullId, RecipeId, ShipId, SkillId, SupplyId, TradeId, WeaponId};
+use crate::ids::{
+    CaptainId, GearId, HullId, RecipeId, ShipId, SkillId, SupplyId, TradeId, WeaponId,
+};
 use crate::tuning::Tuning;
 use crate::world::World;
 use crate::{shop, skill, trade};
@@ -30,6 +32,10 @@ pub enum Command {
     Hire { lane: u8 },
     /// 값을 내고 자기 진영의 건물을 수리합니다. 번호는 `Tuning::repairs`의 자리입니다.
     Repair { service: u8 },
+    /// 캡틴을 고용해서 태웁니다.
+    HireCaptain(CaptainId),
+    /// 타고 있는 캡틴을 내보내고 값의 일부를 돌려받습니다.
+    DismissCaptain,
     /// 스킬 포인트 하나를 이 스킬에 넣습니다.
     Learn(SkillId),
     /// 스킬을 씁니다.
@@ -84,6 +90,12 @@ pub enum Refusal {
     RepairNotReady,
     /// 이 배가 임무를 받은 지 얼마 되지 않았습니다.
     MissionNotReady,
+    /// 이미 캡틴이 타고 있습니다. 먼저 내보냅니다.
+    HasCaptain,
+    /// 그 캡틴은 다른 배에 타고 있습니다.
+    CaptainTaken,
+    /// 내보낼 캡틴이 없습니다.
+    NoCaptain,
 }
 
 /// 배의 명령 하나를 처리합니다. 없는 배의 명령과 이미 처리한 순서 번호의 명령은 무시합니다.
@@ -117,6 +129,8 @@ pub(crate) fn apply(
         Command::Repair { service } => {
             shop::repair_structure(world, tuning, tick, id, usize::from(service))
         }
+        Command::HireCaptain(captain) => shop::hire_captain(world, tuning, id, captain),
+        Command::DismissCaptain => shop::dismiss_captain(world, tuning, id),
         Command::Learn(which) => skill::learn(world, tuning, id, which),
         Command::Cast(which) => skill::cast(world, tuning, tick, id, which),
     };

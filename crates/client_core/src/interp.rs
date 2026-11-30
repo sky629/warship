@@ -54,6 +54,8 @@ pub struct MyShip {
     pub level: u8,
     pub xp: u32,
     pub skill_points: u8,
+    /// 타고 있는 캡틴입니다. `Welcome::captains`의 자리입니다.
+    pub captain: Option<u16>,
     /// 선체의 칸마다 달린 아이템입니다. 빈 칸은 `None`입니다.
     pub mounts: Vec<Option<WireItem>>,
     /// `Welcome::skills`와 같은 순서입니다.
@@ -463,6 +465,7 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
             level: ship.level,
             xp: own.xp,
             skill_points: own.skill_points,
+            captain: own.captain,
             mounts: (0..slots).map(item_in).collect(),
             skills: own
                 .skills
