@@ -1,6 +1,6 @@
 //! NPC 배입니다. 라인의 NPC 배는 항구에서 일정에 따라 나오고, 라인의 지점을 차례로 지나 적의 본진으로 갑니다.
 //! 쏠 수 있는 적이 사거리 안에 있으면 멈춰서 싸우고, 없으면 다시 나아갑니다. 사격은 배의 무기와 같은 규칙입니다.
-//! 중립 몬스터(`Team::WILD`)는 맵에 적힌 자리(`MapSpec::camps`)를 지키고, 가라앉으면 정해진 시간 뒤에 다시 나옵니다.
+//! 중립 몬스터(`Team::WILD`)와 진영의 수호함은 맵에 적힌 자리(`MapSpec::camps`)를 지키고, 가라앉으면 정해진 시간 뒤에 다시 나옵니다.
 
 use crate::ids::{CreepId, Team};
 use crate::math::Vec2;
@@ -16,7 +16,7 @@ pub struct Creep {
     pub team: Team,
     /// `Tuning::creeps`의 행 번호입니다.
     pub kind: usize,
-    /// 따라가는 라인의 번호입니다. 자리를 지키는 중립 몬스터에는 없습니다.
+    /// 따라가는 라인의 번호입니다. 자리를 지키는 NPC 배에는 없습니다.
     pub lane: Option<usize>,
     /// 지금 향하는 지점이 길에서 몇 번째인지입니다(`MapSpec::path_point`).
     pub leg: usize,
@@ -139,16 +139,16 @@ pub(crate) fn spawn_summoned(world: &mut World, tuning: &Tuning, next_id: &mut u
     }
 }
 
-/// 중립 몬스터의 자리 하나의 상태입니다.
+/// NPC 배가 지키는 자리 하나의 상태입니다.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct CampState {
-    /// 지금 그 자리를 지키는 중립 몬스터입니다.
+    /// 지금 그 자리를 지키는 NPC 배입니다.
     pub creep: Option<CreepId>,
-    /// 자리가 비어 있을 때, 이 Tick에 다음 중립 몬스터가 나옵니다.
+    /// 자리가 비어 있을 때, 이 Tick에 다음 NPC 배가 나옵니다.
     pub ready_at: u64,
 }
 
-/// 중립 몬스터가 가라앉은 자리에 다시 나올 Tick을 정하고, 그 Tick이 된 자리에 중립 몬스터를 내보냅니다.
+/// 자리를 지키던 NPC 배가 가라앉은 자리에 다시 나올 Tick을 정하고, 그 Tick이 된 자리에 그 자리의 NPC 배를 내보냅니다.
 pub(crate) fn spawn_camps(world: &mut World, tuning: &Tuning, tick: u64, next_id: &mut u32) {
     world
         .camps
@@ -171,7 +171,7 @@ pub(crate) fn spawn_camps(world: &mut World, tuning: &Tuning, tick: u64, next_id
         *next_id += 1;
         let creep = Creep {
             id,
-            team: Team::WILD,
+            team: camp.team,
             kind: camp.creep,
             lane: None,
             leg: 0,

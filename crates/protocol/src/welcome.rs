@@ -5,7 +5,7 @@ use warship_rules::{
     GearEffect, Hits, HullSpec, ShipId, Shot, Sim, SkillEffect, StructureKind, StructureSpec,
     SupplyEffect, WeaponSpec,
 };
-use warship_rules::{HullId, Stock};
+use warship_rules::{HullId, Stock, Team};
 
 use crate::messages::{WireTeam, WireVec2};
 use crate::seat_token::SeatToken;
@@ -543,6 +543,7 @@ impl Welcome {
                 .map
                 .camps
                 .iter()
+                .filter(|camp| camp.team == Team::WILD)
                 .map(|camp| WireVec2::new(camp.pos.x, camp.pos.y))
                 .collect(),
             tower: structure(StructureKind::Tower),

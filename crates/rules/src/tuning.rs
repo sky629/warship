@@ -419,17 +419,19 @@ pub struct MapSpec {
     pub islands: Vec<Island>,
     /// 어느 진영의 것도 아닌 항구입니다. 교역은 이 가운데 하나를 목적지로 삼습니다.
     pub ports: Vec<Port>,
-    /// 중립 몬스터가 지키는 자리입니다.
+    /// 중립 몬스터와 진영의 수호함이 지키는 자리입니다.
     pub camps: Vec<Camp>,
 }
 
-/// 중립 몬스터 하나가 지키는 자리입니다.
+/// NPC 배 하나가 지키는 자리입니다. 중립 몬스터의 자리이거나 진영의 수호함의 자리입니다.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camp {
+    /// 자리를 지키는 NPC 배의 진영입니다. 중립 몬스터는 `Team::WILD`입니다.
+    pub team: Team,
     pub pos: Vec2,
     /// `Tuning::creeps`의 행 번호입니다.
     pub creep: usize,
-    /// 중립 몬스터가 가라앉은 뒤 다시 나올 때까지의 Tick 수입니다.
+    /// 자리를 지키던 NPC 배가 가라앉은 뒤 다시 나올 때까지의 Tick 수입니다.
     pub respawn_ticks: u32,
 }
 
@@ -2045,6 +2047,26 @@ impl Default for Tuning {
                     bounty: 2000,
                     team_bounty: 1000,
                 },
+                // 5분마다 라인마다 한 척씩 나오는 큰 NPC 배입니다.
+                CreepSpec {
+                    name: "War Galleon",
+                    max_hp: 1500,
+                    speed: 1.8,
+                    vision: 8.0,
+                    weapon: gun("Galleon Gun", 40, 6.0, 30, 14.0, both),
+                    bounty: 700,
+                    team_bounty: 0,
+                },
+                // 본진의 앞을 지키는 진영의 수호함입니다. 가라앉히면 진영의 모든 배가 골드를 받습니다.
+                CreepSpec {
+                    name: "Harbor Warden",
+                    max_hp: 6000,
+                    speed: 1.0,
+                    vision: 9.0,
+                    weapon: gun("Warden Gun", 80, 7.0, 20, 14.0, both),
+                    bounty: 2500,
+                    team_bounty: 800,
+                },
             ],
             waves: vec![
                 Wave {
@@ -2059,6 +2081,13 @@ impl Default for Tuning {
                     count: 1,
                     first_tick: 1240,
                     period_ticks: 1200,
+                    gap_ticks: 0,
+                },
+                Wave {
+                    creep: 5,
+                    count: 1,
+                    first_tick: 6040,
+                    period_ticks: 6000,
                     gap_ticks: 0,
                 },
             ],
@@ -2180,7 +2209,14 @@ impl Default for Tuning {
                     (61.0, 97.5, 4, 9600),
                 ]
                 .into_iter()
-                .map(|(x, y, creep, respawn_ticks)| Camp {
+                .map(|(x, y, creep, respawn_ticks)| (Team::WILD, x, y, creep, respawn_ticks))
+                // 수호함은 가운데 라인의 항구와 본진 사이에서 본진을 지킵니다. 배가 다시 나오는 자리를 비켜서 섭니다.
+                .chain([
+                    (Team::RED, 11.0, 52.0, 6, 6000),
+                    (Team::BLUE, 85.0, 52.0, 6, 6000),
+                ])
+                .map(|(team, x, y, creep, respawn_ticks)| Camp {
+                    team,
                     pos: Vec2::new(x, y),
                     creep,
                     respawn_ticks,

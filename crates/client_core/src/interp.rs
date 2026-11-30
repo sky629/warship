@@ -406,7 +406,7 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
             None,
             creep.ready_at,
         ));
-        // NPC 배는 최대 HP가 클수록 크게 그립니다. 첫 번째 종류의 크기가 1입니다.
+        // NPC 배는 최대 HP가 클수록 크게 그립니다. 첫 번째 종류의 크기가 1이고, 크기는 최대 HP의 비율의 세제곱근입니다.
         let smallest = welcome
             .creeps
             .first()
@@ -416,7 +416,7 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
             kind: u16::from(creep.kind),
             team: creep.team,
             pos,
-            size: (spec.max_hp as f32 / smallest as f32).sqrt(),
+            size: (spec.max_hp as f32 / smallest as f32).cbrt(),
             hp: creep.hp as f32 / spec.max_hp as f32,
         });
     }

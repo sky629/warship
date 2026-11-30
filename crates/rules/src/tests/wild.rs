@@ -17,6 +17,7 @@ fn camp(respawn_ticks: u32) -> Scenario {
         let lane = vec![Vec2::new(5.0, 10.0), Vec2::new(35.0, 10.0)];
         tuning.map.lanes.push(lane);
         tuning.map.camps.push(Camp {
+            team: Team::WILD,
             pos: Vec2::new(20.0, 20.0),
             creep: 0,
             respawn_ticks,
@@ -129,6 +130,7 @@ fn a_boss_pays_every_ship_of_the_team_that_sank_it() {
         tuning.economy.income_per_sec = 0;
         tuning.creeps[0].team_bounty = 50;
         tuning.map.camps.push(Camp {
+            team: Team::WILD,
             pos: Vec2::new(20.0, 20.0),
             creep: 0,
             respawn_ticks: 1000,
@@ -149,4 +151,36 @@ fn a_boss_pays_every_ship_of_the_team_that_sank_it() {
         [before[0] + 70, before[1] + 50, before[2]],
         "the bounty for the ship that sank it and the team bounty for both"
     );
+}
+
+#[test]
+fn a_guardian_keeps_its_place_for_its_team_and_comes_back_after_a_while() {
+    let mut s = Scenario::with_tuning(|tuning| {
+        tuning.economy.income_per_sec = 0;
+        tuning.map.camps.push(Camp {
+            team: Team::RED,
+            pos: Vec2::new(20.0, 20.0),
+            creep: 0,
+            respawn_ticks: 1000,
+        });
+    });
+    let friend = s.ship_at(Team::RED, 23.0, 20.0);
+    let enemy = s.ship_at(Team::BLUE, 17.0, 20.0);
+    s.arm(enemy, GUN);
+    let guards = |s: &Scenario| s.sim.creeps().filter(|c| c.team == Team::RED).count();
+
+    s.run_ticks(40);
+    assert_eq!(guards(&s), 1);
+    assert_eq!(
+        s.ship(friend).hp,
+        1000,
+        "the guardian leaves its own team alone"
+    );
+    assert!(s.ship(enemy).hp < 1000, "the guardian shot the enemy");
+
+    s.run_ticks(360);
+    assert_eq!(guards(&s), 0);
+    s.sail_to(enemy, 17.0, 40.0);
+    s.run_ticks(1000);
+    assert_eq!(guards(&s), 1);
 }

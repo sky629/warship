@@ -888,6 +888,34 @@ def file_name(hull):
     return "".join(letter if letter.isalnum() else "_" for letter in hull.lower())
 
 
+def war_galleon():
+    """5분마다 라인에 나오는 큰 NPC 배입니다. 돛대가 셋이고 포문이 두 줄입니다."""
+    hull = Hull(0.17, 0.16, [(0.0, 0.45, "walnut"), (0.45, 0.75, "ochre"), (0.75, 1.0, "walnut")], stern=0.8, rise=(0.9, 0.3))
+    hull.bowsprit(0.14)
+    hull.cabin(0.0, 0.2, 0.05, "walnut")
+    hull.square(0.26, 0.5, tiers=2, width=0.18)
+    hull.square(0.52, 0.6, tiers=2, width=0.2, flag=False)
+    hull.square(0.76, 0.5, tiers=1, width=0.17, flag=False)
+    for share in (0.45, 0.7):
+        hull.ports(5, 0.22, 0.78, share)
+    return hull
+
+
+def harbor_warden():
+    """본진의 앞을 지키는 수호함입니다. 폭이 넓고 높은 선체에 포문이 세 줄이고 등불이 여럿입니다."""
+    hull = Hull(0.2, 0.2, [(0.0, 0.3, "black"), (0.3, 0.55, "cream"), (0.55, 0.75, "black"), (0.75, 1.0, "ochre")], stern=0.9, rise=(1.1, 0.4))
+    hull.bowsprit(0.16)
+    hull.cabin(0.0, 0.24, 0.07, "ochre")
+    hull.square(0.24, 0.56, tiers=3, width=0.2)
+    hull.square(0.5, 0.68, tiers=3, width=0.23)
+    hull.square(0.76, 0.56, tiers=2, width=0.2, flag=False)
+    for share in (0.35, 0.55, 0.75):
+        hull.ports(7, 0.16, 0.84, share)
+    for t in (0.0, 0.1, 0.9):
+        hull.lamp(t)
+    return hull
+
+
 class Beast:
     """배가 아닌 중립 몬스터의 모형입니다. 길이는 1이고, 물에 잠기는 굽이가 없습니다."""
 
@@ -945,6 +973,8 @@ CREEPS = {
     "Brig": war_brig,
     "Sea Raider": raider,
     "Sea Serpent": sea_serpent,
+    "War Galleon": war_galleon,
+    "Harbor Warden": harbor_warden,
     "Kraken": kraken,
 }
 
