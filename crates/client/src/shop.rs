@@ -5,13 +5,14 @@
 //! 자리는 `ShopWindow`가 정합니다. 그리는 자리와 클릭을 찾는 자리가 같은 계산을 씁니다.
 //! 탭이 많으면 탭을 여러 줄에 나누어 놓습니다.
 //! 줄이 창의 높이에 다 들어가지 않는 탭은 쪽으로 나뉘고, 설명의 오른쪽에 쪽의 번호가 나옵니다.
+//! 다른 배가 이미 태운 캡틴의 줄은 흐리고, 설명 대신 그 사실을 적습니다.
 //! 조건은 서버가 검사하고, 거절한 이유는 칸 줄의 위에 나옵니다.
 
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use warship_client_core::{ShopTab, ShopWindow, first_tab, ko, shop_tabs, shops_near};
-use warship_protocol::{Welcome, WireItem};
+use warship_protocol::{Welcome, WireCommand, WireItem};
 
 use crate::net::{CurrentFrame, Net};
 use crate::ui::{self, BAD, DIM, GOLD, GOOD, LIT, Panel, SLOT, TEXT, words};
@@ -154,6 +155,8 @@ pub fn show_shop(
     let gold = gold.map_or(0, |me| me.gold);
     let near = frame.0.as_ref().map(|frame| shops_near(welcome, frame));
     let near = near.unwrap_or_default();
+    let scores = frame.0.as_ref().map_or(&[][..], |frame| &frame.scores);
+    let riders: Vec<u16> = scores.iter().filter_map(|score| score.captain).collect();
     let cursor = window.cursor_position().map(|cursor| (cursor.x, cursor.y));
     let lit = cursor.and_then(|cursor| shop.row_at(cursor));
     let tab = tabs.get(open.tab);
@@ -204,7 +207,14 @@ pub fn show_shop(
         {
             let back = if lit == Some(index) { LIT } else { Color::NONE };
             let size = (ShopWindow::COLUMN, ShopWindow::ROW);
-            let name = if here { TEXT } else { DIM };
+            // 캡틴 한 사람은 방 전체에서 배 한 척만 탑니다.
+            let riding = matches!(row.order, WireCommand::HireCaptain { captain } if riders.contains(&captain));
+            let name = if here && !riding { TEXT } else { DIM };
+            let note = if riding {
+                "이미 배에 타고 있습니다".to_string()
+            } else {
+                row.note.clone()
+            };
             let dear = row.cost.is_some_and(|cost| cost > gold);
             let price = if dear { BAD } else { GOLD };
             parent
@@ -222,7 +232,7 @@ pub fn show_shop(
                     };
                     line.spawn(text).with_children(|text| {
                         text.spawn(words(row.name.clone(), 14.0, name));
-                        text.spawn(words(row.note.clone(), 11.0, DIM));
+                        text.spawn(words(note, 11.0, DIM));
                     });
                     line.spawn(words(format!("{}g", row.price), 14.0, price));
                 });

@@ -67,6 +67,8 @@ pub struct WireScore {
     pub assists: u32,
     /// 가라앉힌 NPC 배의 수입니다.
     pub creep_kills: u32,
+    /// 타고 있는 캡틴입니다. `Welcome::captains`의 자리입니다. 캡틴은 방 전체에서 배 한 척만 타므로 모든 진영에 알립니다.
+    pub captain: Option<u16>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -320,6 +322,7 @@ impl Snapshot {
                     deaths: ship.deaths,
                     assists: ship.assists,
                     creep_kills: ship.creep_kills,
+                    captain: ship.captain.map(|captain| captain.0),
                 })
                 .collect(),
             notes: sim

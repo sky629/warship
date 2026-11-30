@@ -166,6 +166,7 @@ fn snapshot(tick: u64, ships: Vec<WireShip>) -> ServerMsg {
 #[test]
 fn the_scoreboard_lists_each_team_with_the_best_ship_first() {
     let score = |ship, team, kills, deaths| WireScore {
+        captain: None,
         ship,
         team,
         level: 3,
@@ -1068,6 +1069,7 @@ fn the_ship_panel_has_a_full_xp_bar_at_the_highest_level() {
 #[test]
 fn the_top_bar_shows_the_clock_and_the_kills_of_each_team() {
     let score = |ship, team, kills| WireScore {
+        captain: None,
         ship,
         team,
         level: 1,
