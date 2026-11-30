@@ -2434,10 +2434,10 @@ impl Default for Tuning {
                 ]
                 .into_iter()
                 .map(|(x, y, creep, respawn_ticks)| (Team::WILD, x, y, creep, respawn_ticks))
-                // 수호함은 가운데 라인의 항구와 본진 사이에서 본진을 지킵니다. 배가 다시 나오는 자리를 비켜서 섭니다.
+                // 수호함은 가운데 라인의 항구와 본진 사이에서 본진을 지킵니다. 배가 다시 나오는 자리, 항구, 요새 타워에서 수호함의 길이보다 멀리 떨어져서 섭니다.
                 .chain([
-                    (Team::RED, 11.0, 52.0, 6, 6000),
-                    (Team::BLUE, 85.0, 52.0, 6, 6000),
+                    (Team::RED, 12.5, 53.5, 6, 6000),
+                    (Team::BLUE, 83.5, 53.5, 6, 6000),
                 ])
                 .map(|(team, x, y, creep, respawn_ticks)| Camp {
                     team,
