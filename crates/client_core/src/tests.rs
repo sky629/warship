@@ -107,6 +107,7 @@ fn welcome() -> Welcome {
             creep: 0,
             count: 2,
         },
+        repairs: Vec::new(),
         shops: Vec::new(),
         ports: Vec::new(),
         camps: Vec::new(),
@@ -635,6 +636,7 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
         recipes: Vec::new(),
         hulls: Vec::new(),
         hire: false,
+        repair: false,
     };
     welcome.shops = vec![
         WireShop {

@@ -1,7 +1,7 @@
 //! 상점입니다. 자기 진영의 서 있는 본진과 항구 가까이에 떠 있는 배가 무기와 장비를 사고팔고, 무기를 조합하고, 선체를 바꿉니다. 본진 가까이에서는 수리를 받습니다.
 
 use crate::command::Refusal;
-use crate::ids::{GearId, HullId, RecipeId, ShipId, SkillId, SupplyId, WeaponId};
+use crate::ids::{GearId, HullId, RecipeId, ShipId, SkillId, SupplyId, Team, WeaponId};
 use crate::ship::{Boost, Item, Mount, Ship};
 use crate::structures::StructureKind;
 use crate::trade;
@@ -17,6 +17,7 @@ pub(crate) enum Ware {
     Recipe(RecipeId),
     Hull(HullId),
     Hire,
+    Repair,
 }
 
 impl Stock {
@@ -28,6 +29,7 @@ impl Stock {
             Ware::Recipe(id) => self.recipes.contains(&id),
             Ware::Hull(id) => self.hulls.contains(&id),
             Ware::Hire => self.hire,
+            Ware::Repair => self.repair,
         }
     }
 }
@@ -406,5 +408,50 @@ pub(crate) fn hire(
     }
     ship.gold -= tuning.hire.price;
     world.hires.push((team, lane));
+    Ok(())
+}
+
+/// 값을 내고 자기 진영의 건물을 수리합니다. 그 수리가 맡는 종류의 서 있는 건물 가운데 HP의 비율이 가장 낮은 건물을 고칩니다.
+pub(crate) fn repair_structure(
+    world: &mut World,
+    tuning: &Tuning,
+    tick: u64,
+    id: ShipId,
+    service: usize,
+) -> Result<(), Refusal> {
+    let spec = tuning.repairs.get(service).ok_or(Refusal::UnknownItem)?;
+    let team = buyer(world, tuning, id, Ware::Repair)?.team;
+    let done = |entry: &&(Team, usize, u64)| entry.0 == team && entry.1 == service;
+    if world
+        .repairs
+        .iter()
+        .find(done)
+        .is_some_and(|entry| tick < entry.2)
+    {
+        return Err(Refusal::RepairNotReady);
+    }
+    let max_hp = |kind| tuning.structures.of(kind).max_hp;
+    let worn = world.structures.values().filter(|site| {
+        site.team == team
+            && spec.kinds.contains(&site.kind)
+            && site.hp > 0
+            && site.hp < max_hp(site.kind)
+    });
+    let share = |hp: u32, kind| u64::from(hp) * 1_000_000 / u64::from(max_hp(kind).max(1));
+    let worst = worn.min_by_key(|site| share(site.hp, site.kind));
+    let target = worst.map(|site| site.id).ok_or(Refusal::NothingToRepair)?;
+    let ship = world.ships.get_mut(&id).ok_or(Refusal::Sunk)?;
+    if ship.gold < spec.price {
+        return Err(Refusal::NotEnoughGold);
+    }
+    ship.gold -= spec.price;
+    if let Some(site) = world.structures.get_mut(&target) {
+        site.hp = (site.hp + spec.hp).min(max_hp(site.kind));
+    }
+    world
+        .repairs
+        .retain(|entry| !(entry.0 == team && entry.1 == service));
+    let ready = tick + u64::from(spec.cooldown_ticks);
+    world.repairs.push((team, service, ready));
     Ok(())
 }

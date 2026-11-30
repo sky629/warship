@@ -28,6 +28,8 @@ pub enum Command {
     Contract(TradeId),
     /// 용병을 고용해서 이 번호의 라인에 보냅니다.
     Hire { lane: u8 },
+    /// 값을 내고 자기 진영의 건물을 수리합니다. 번호는 `Tuning::repairs`의 자리입니다.
+    Repair { service: u8 },
     /// 스킬 포인트 하나를 이 스킬에 넣습니다.
     Learn(SkillId),
     /// 스킬을 씁니다.
@@ -76,6 +78,10 @@ pub enum Refusal {
     NotSoldHere,
     /// 그 라인에 자기 진영의 서 있는 항구가 없어서 용병이 나올 곳이 없습니다.
     NoHarbor,
+    /// 수리할 건물이 없습니다. 그 종류의 서 있는 건물이 모두 온전하거나 모두 파괴되었습니다.
+    NothingToRepair,
+    /// 자기 진영이 같은 수리를 한 지 얼마 되지 않았습니다.
+    RepairNotReady,
 }
 
 /// 배의 명령 하나를 처리합니다. 없는 배의 명령과 이미 처리한 순서 번호의 명령은 무시합니다.
@@ -106,6 +112,9 @@ pub(crate) fn apply(
         Command::ChangeHull(hull) => shop::change_hull(world, tuning, id, hull),
         Command::Contract(which) => trade::contract(world, tuning, id, which),
         Command::Hire { lane } => shop::hire(world, tuning, id, usize::from(lane)),
+        Command::Repair { service } => {
+            shop::repair_structure(world, tuning, tick, id, usize::from(service))
+        }
         Command::Learn(which) => skill::learn(world, tuning, id, which),
         Command::Cast(which) => skill::cast(world, tuning, tick, id, which),
     };

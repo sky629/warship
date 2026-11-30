@@ -22,6 +22,8 @@ pub(crate) struct World {
     pub camps: Vec<CampState>,
     /// 고용했지만 아직 나오지 않은 용병의 진영과 라인입니다.
     pub hires: Vec<(Team, usize)>,
+    /// 진영이 한 건물의 수리(`Tuning::repairs`의 자리)와, 그 수리를 다시 할 수 있는 Tick입니다.
+    pub repairs: Vec<(Team, usize, u64)>,
     /// 스킬이 불렀지만 아직 나오지 않은 NPC 배의 진영, 자리, 종류, 수입니다.
     pub summons: Vec<(Team, Vec2, usize, u32)>,
     /// 최근에 일어난 피해와 골드의 보상입니다. 오래된 것이 앞입니다.

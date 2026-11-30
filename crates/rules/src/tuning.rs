@@ -32,6 +32,8 @@ pub struct Tuning {
     pub trades: Vec<TradeSpec>,
     /// 상점에서 고용하는 용병입니다.
     pub hire: HireSpec,
+    /// 상점에서 하는 건물의 수리입니다.
+    pub repairs: Vec<RepairSpec>,
     /// 자기 진영의 본진과 항구가 파는 것입니다.
     pub home_stock: Stock,
     pub shop: ShopTuning,
@@ -96,6 +98,8 @@ pub struct Stock {
     pub hulls: Vec<HullId>,
     /// 용병을 고용해 주는지입니다.
     pub hire: bool,
+    /// 자기 진영의 건물을 수리해 주는지입니다.
+    pub repair: bool,
 }
 
 /// 어느 진영의 것도 아닌 항구입니다. 어느 진영의 배나 여기서 상점을 쓰고, 교역의 계약을 화물로 바꿉니다.
@@ -113,6 +117,17 @@ pub struct HireSpec {
     /// `Tuning::creeps`의 행 번호입니다.
     pub creep: usize,
     pub count: u8,
+}
+
+/// 건물의 수리 하나입니다. 값을 내면 자기 진영의 서 있는 `kinds`의 건물 가운데 HP의 비율이 가장 낮은 건물의 HP를 `hp`만큼 채웁니다.
+/// 한 번 수리하면 그 진영은 `cooldown_ticks` 동안 같은 수리를 다시 하지 못합니다. 파괴된 건물은 수리하지 못합니다.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RepairSpec {
+    pub name: &'static str,
+    pub kinds: Vec<StructureKind>,
+    pub price: u32,
+    pub hp: u32,
+    pub cooldown_ticks: u32,
 }
 
 /// 상점에 관한 수치입니다. 자기 진영의 서 있는 본진과 항구가 상점입니다. 수리는 본진에서만 받습니다.
@@ -764,6 +779,14 @@ impl Tuning {
         for id in &self.ship.start_weapons {
             if usize::from(id.0) >= self.weapons.len() {
                 return Err(format!("start weapon {} is not in the weapon table", id.0));
+            }
+        }
+        for repair in &self.repairs {
+            if repair.kinds.is_empty() || repair.hp == 0 || repair.cooldown_ticks == 0 {
+                return Err(format!(
+                    "repair {}: a kind of structure, hp and cooldown_ticks of at least 1",
+                    repair.name
+                ));
             }
         }
         for camp in &self.map.camps {
@@ -1940,12 +1963,39 @@ impl Default for Tuning {
                 // 본진과 항구는 6000골드까지의 선체와 교역선을 바꾸어 줍니다. 더 비싼 선체는 교역 구역의 가운데 교역항 두 곳에서 바꿉니다.
                 hulls: Vec::new(),
                 hire: false,
+                repair: true,
             },
             hire: HireSpec {
                 price: 1300,
                 creep: 1,
                 count: 2,
             },
+            repairs: vec![
+                RepairSpec {
+                    name: "Tower Repair",
+                    kinds: StructureKind::ALL
+                        .into_iter()
+                        .filter(|kind| kind.is_tower())
+                        .collect(),
+                    price: 1500,
+                    hp: 2000,
+                    cooldown_ticks: 3600,
+                },
+                RepairSpec {
+                    name: "Harbor Repair",
+                    kinds: vec![StructureKind::Harbor],
+                    price: 1200,
+                    hp: 2500,
+                    cooldown_ticks: 2400,
+                },
+                RepairSpec {
+                    name: "Base Repair",
+                    kinds: vec![StructureKind::Base],
+                    price: 4000,
+                    hp: 2500,
+                    cooldown_ticks: 4200,
+                },
+            ],
             shop: ShopTuning {
                 range: 5.0,
                 refund_percent: 50,

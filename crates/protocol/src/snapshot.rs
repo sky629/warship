@@ -144,6 +144,8 @@ pub enum WireRefusal {
     CarryingFreight,
     NoHarbor,
     NotSoldHere,
+    NothingToRepair,
+    RepairNotReady,
 }
 
 impl From<Refusal> for WireRefusal {
@@ -170,6 +172,8 @@ impl From<Refusal> for WireRefusal {
             Refusal::CarryingFreight => WireRefusal::CarryingFreight,
             Refusal::NoHarbor => WireRefusal::NoHarbor,
             Refusal::NotSoldHere => WireRefusal::NotSoldHere,
+            Refusal::NothingToRepair => WireRefusal::NothingToRepair,
+            Refusal::RepairNotReady => WireRefusal::RepairNotReady,
         }
     }
 }

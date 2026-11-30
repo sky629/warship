@@ -178,6 +178,9 @@ const NAMES: &[(&str, &str)] = &[
     ("Bastion", "철벽 대형"),
     ("Trade Wind", "무역풍"),
     // NPC 배
+    ("Tower Repair", "타워 수리"),
+    ("Harbor Repair", "항구 수리"),
+    ("Base Repair", "본진 수리"),
     ("Sea Raider", "해적선"),
     ("Sea Serpent", "바다뱀"),
     ("Kraken", "크라켄"),
@@ -220,6 +223,7 @@ mod tests {
         names.extend(tuning.supplies.iter().map(|supply| supply.name));
         names.extend(tuning.trades.iter().map(|trade| trade.name));
         names.extend(tuning.creeps.iter().map(|creep| creep.name));
+        names.extend(tuning.repairs.iter().map(|repair| repair.name));
         names.extend(tuning.map.ports.iter().map(|port| port.name));
         let missing: Vec<&str> = names.into_iter().filter(|name| ko(name) == *name).collect();
         assert_eq!(missing, Vec::<&str>::new());

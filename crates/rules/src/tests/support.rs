@@ -17,7 +17,7 @@ use crate::tuning::{
     ShipTuning, ShopTuning, Shot, SkillEffect, SkillSpec, StructureSpec, StructureTable,
     SupplyEffect, SupplySpec, TradeSpec, Tuning, WeaponSpec,
 };
-use crate::tuning::{HireSpec, Port, Stock};
+use crate::tuning::{HireSpec, Port, RepairSpec, Stock};
 
 /// 사거리 5, 피해 10, 쿨다운 10Tick이고 배와 건물을 쏘는 포입니다. 포탄은 한 Tick에 1타일을 납니다.
 pub(crate) const GUN: WeaponId = WeaponId(0);
@@ -306,6 +306,7 @@ fn open_sea_tuning() -> Tuning {
         recipes: vec![TWIN_GUNS],
         hulls: vec![HullId(0), BIG_HULL],
         hire: true,
+        repair: true,
     };
     Tuning {
         home_stock: everything,
@@ -500,6 +501,13 @@ fn open_sea_tuning() -> Tuning {
             creep: 0,
             count: 2,
         },
+        repairs: vec![RepairSpec {
+            name: "tower repair",
+            kinds: vec![StructureKind::Tower],
+            price: 100,
+            hp: 300,
+            cooldown_ticks: 200,
+        }],
         shop: ShopTuning {
             range: 5.0,
             refund_percent: 50,

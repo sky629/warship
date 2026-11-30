@@ -222,6 +222,25 @@ pub fn shop_tabs(welcome: &Welcome, held: &[Option<WireItem>]) -> Vec<ShopTab> {
                 order: WireCommand::Hire { lane: index as u8 },
             });
         }
+        let repairs = welcome.repairs.iter().enumerate();
+        for (index, repair) in repairs.filter(|_| shop.repair) {
+            rows.push(ShopRow {
+                icon: Icon::new(IconKind::Hire, &repair.name),
+                name: ko(&repair.name).to_string(),
+                note: format!(
+                    "HP +{}, 다시 하기까지 {}초",
+                    repair.hp,
+                    reload(repair.cooldown_ticks)
+                ),
+                detail: "우리 진영의 서 있는 건물 가운데 가장 많이 상한 건물을 고칩니다"
+                    .to_string(),
+                price: repair.price,
+                cost: Some(repair.price),
+                order: WireCommand::Repair {
+                    service: index as u8,
+                },
+            });
+        }
         rows
     };
     let hulls = |shop: &WireShop| {

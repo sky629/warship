@@ -223,3 +223,43 @@ fn a_hull_is_changed_only_at_a_shop_that_offers_it() {
         "the port does not offer the small hull"
     );
 }
+
+#[test]
+fn a_repair_mends_the_most_damaged_standing_structure_of_its_kind_and_then_rests() {
+    // 타워의 수리는 100골드에 HP 300이고, 200Tick 뒤에 다시 합니다. 타워의 최대 HP는 1000입니다.
+    let mut s = Scenario::open_sea();
+    s.structure_at(StructureKind::Base, Team::RED, 10.0, 10.0);
+    let ship = s.ship_at(Team::RED, 11.0, 10.0);
+    s.set_gold(ship, 1000);
+    let repair = Command::Repair { service: 0 };
+    let hp = |s: &Scenario, id| s.sim.structure(id).unwrap().hp;
+    assert_eq!(s.command(ship, repair), Some(Refusal::NothingToRepair));
+
+    let worn = s.tower_at(Team::RED, 30.0, 10.0);
+    let worse = s.tower_at(Team::RED, 30.0, 30.0);
+    let theirs = s.tower_at(Team::BLUE, 30.0, 20.0);
+    s.set_structure_hp(worn, 600);
+    s.set_structure_hp(worse, 400);
+    s.set_structure_hp(theirs, 100);
+    assert_eq!(s.command(ship, repair), None);
+    assert_eq!(
+        (hp(&s, worn), hp(&s, worse), hp(&s, theirs)),
+        (600, 700, 100)
+    );
+    assert_eq!(s.ship(ship).gold, 900);
+
+    assert_eq!(s.command(ship, repair), Some(Refusal::RepairNotReady));
+    s.run_ticks(200);
+    let gold = s.ship(ship).gold;
+    assert_eq!(s.command(ship, repair), None);
+    assert_eq!(hp(&s, worn), 900);
+    assert_eq!(s.ship(ship).gold, gold - 100);
+
+    // 표에 없는 수리와, 상점에서 먼 배의 수리는 거절합니다.
+    assert_eq!(
+        s.command(ship, Command::Repair { service: 9 }),
+        Some(Refusal::UnknownItem)
+    );
+    let far = s.ship_at(Team::RED, 30.0, 35.0);
+    assert_eq!(s.command(far, repair), Some(Refusal::NoShopInRange));
+}

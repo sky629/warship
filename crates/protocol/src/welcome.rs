@@ -39,6 +39,8 @@ pub struct Welcome {
     pub trades: Vec<WireTrade>,
     /// 상점에서 고용하는 용병입니다.
     pub hire: WireHire,
+    /// 상점에서 하는 건물의 수리입니다.
+    pub repairs: Vec<WireRepair>,
     /// 상점마다 파는 것입니다. 첫 번째는 자기 진영의 본진과 항구이고, 그 뒤는 `ports`의 순서입니다.
     pub shops: Vec<WireShop>,
     /// 스킬 표입니다. 스냅샷의 스킬 목록과 같은 순서이고, 선체마다 이 가운데 일부를 씁니다.
@@ -135,6 +137,8 @@ pub struct WireShop {
     pub hulls: Vec<u16>,
     /// 용병을 고용해 주는지입니다.
     pub hire: bool,
+    /// 자기 진영의 건물을 수리해 주는지입니다.
+    pub repair: bool,
 }
 
 impl WireShop {
@@ -147,8 +151,19 @@ impl WireShop {
             recipes: stock.recipes.iter().map(|id| id.0).collect(),
             hulls: stock.hulls.iter().map(|id| id.0).collect(),
             hire: stock.hire,
+            repair: stock.repair,
         }
     }
+}
+
+/// 건물의 수리 하나입니다. 값을 내면 자기 진영의 그 종류의 건물 가운데 가장 많이 상한 건물의 HP를 `hp`만큼 채웁니다.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireRepair {
+    pub name: String,
+    pub price: u32,
+    pub hp: u32,
+    /// 한 번 수리한 진영이 같은 수리를 다시 할 수 있을 때까지의 Tick 수입니다.
+    pub cooldown_ticks: u32,
 }
 
 /// 용병의 고용입니다. `creep`은 `Welcome::creeps`의 자리이고, 그 NPC 배 `count`척이 고른 라인의 항구에서 나옵니다.
@@ -524,6 +539,16 @@ impl Welcome {
                 creep: tuning.hire.creep as u16,
                 count: tuning.hire.count,
             },
+            repairs: tuning
+                .repairs
+                .iter()
+                .map(|repair| WireRepair {
+                    name: repair.name.to_string(),
+                    price: repair.price,
+                    hp: repair.hp,
+                    cooldown_ticks: repair.cooldown_ticks,
+                })
+                .collect(),
             shops: std::iter::once(WireShop::new("Base and harbors", &tuning.home_stock))
                 .chain(
                     tuning
