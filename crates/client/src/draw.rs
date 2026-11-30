@@ -59,6 +59,8 @@ const SUNK: Color = Color::srgb(0.35, 0.35, 0.35);
 const HP: Color = Color::srgb(0.4, 0.9, 0.4);
 const HP_BACK: Color = Color::srgb(0.35, 0.1, 0.1);
 
+/// 가라앉은 배가 옆으로 기운 각도, 앞뒤로 기운 각도, 오르내린 높이입니다.
+const SUNK_LIST: (f32, f32, f32) = (0.5, 0.12, 0.0);
 /// 선으로 그리는 것을 수면에서 띄우는 높이입니다. 수면과 겹쳐서 깜빡이지 않게 합니다.
 const LINE_HEIGHT: f32 = 0.05;
 /// 섬의 높이입니다.
@@ -125,6 +127,8 @@ struct Wanted {
     turns: bool,
     /// 도형의 크기의 배율입니다.
     scale: f32,
+    /// 물결에 흔들리는 개체가 옆으로 기운 각도, 앞뒤로 기운 각도, 오르내린 높이입니다.
+    sway: Option<(f32, f32, f32)>,
 }
 
 /// 지금 화면에 놓인 개체와 그 엔티티입니다.
@@ -371,6 +375,7 @@ pub fn sync_pieces(
     net: NonSend<Net>,
     frame: Res<CurrentFrame>,
     look: Res<Look>,
+    time: Res<Time>,
     mut pieces: ResMut<Pieces>,
     mut placed: Query<(&mut Transform, &mut Tint, &mut Shape)>,
     mut commands: Commands,
@@ -378,6 +383,7 @@ pub fn sync_pieces(
     let Some(frame) = &frame.0 else {
         return;
     };
+    let now = time.elapsed_secs();
     let welcome = net.session.welcome();
     let hulls = welcome.map_or(&[][..], |welcome| &welcome.hulls);
     let creeps = welcome.map_or(&[][..], |welcome| &welcome.creeps);
@@ -404,6 +410,23 @@ pub fn sync_pieces(
             }
             _ => 1.0,
         };
+        // 떠 있는 배와 NPC 배는 물결에 흔들리고, 가라앉은 배는 옆으로 기웁니다. 값은 옆으로 기운 각도, 앞뒤로 기운 각도, 오르내린 높이입니다.
+        let swell = |seed: f32| {
+            let turn = |speed: f32, shift: f32| (now * speed + seed * shift).sin();
+            (
+                0.05 * turn(1.3, 1.0),
+                0.03 * turn(0.9, 1.7),
+                0.035 * turn(1.1, 2.3),
+            )
+        };
+        let sway = match piece {
+            Piece::Ship(id) => {
+                let sunk = frame.ships.iter().any(|ship| ship.id == id && ship.sunk);
+                Some(if sunk { SUNK_LIST } else { swell(id as f32) })
+            }
+            Piece::Creep(id) => Some(swell(id as f32 + 40.0)),
+            _ => None,
+        };
         wanted.push(Wanted {
             piece,
             shape,
@@ -411,6 +434,7 @@ pub fn sync_pieces(
             at,
             turns,
             scale,
+            sway,
         });
     };
     for site in &frame.structures {
@@ -509,6 +533,7 @@ pub fn sync_pieces(
         at,
         turns,
         scale,
+        sway,
     } in wanted
     {
         seen.push(piece);
@@ -528,6 +553,12 @@ pub fn sync_pieces(
                     transform.rotation = Quat::from_rotation_y((-moved.z).atan2(moved.x));
                 }
                 transform.translation = at;
+                // 뱃머리의 방향은 그대로 두고, 그 방향을 기준으로 기울입니다.
+                if let Some((roll, pitch, heave)) = sway {
+                    let (yaw, ..) = transform.rotation.to_euler(EulerRot::YXZ);
+                    transform.rotation = Quat::from_euler(EulerRot::YXZ, yaw, roll, pitch);
+                    transform.translation.y += heave;
+                }
                 transform.scale = Vec3::splat(scale);
                 if tint.0 != material {
                     tint.0 = material;

@@ -12,6 +12,7 @@
 
 mod camera;
 mod draw;
+mod effects;
 mod floats;
 mod hud;
 mod minimap;
@@ -92,6 +93,7 @@ fn main() {
             Startup,
             (
                 draw::setup,
+                effects::setup,
                 floats::setup,
                 hud::setup,
                 start::setup,
@@ -109,6 +111,13 @@ fn main() {
                 ui::back_panels
                     .before(bevy::ui::UiSystems::Prepare)
                     .before(bevy::ui::UiSystems::Stack),
+            ),
+        )
+        .add_systems(
+            Update,
+            (
+                effects::clear.run_if(resource_equals(Screen::Start)),
+                effects::animate_puffs,
             ),
         )
         // 모형은 `Update` 뒤에 생기므로, 색은 그 뒤에 입혀서 모형이 자기 색으로 그려지는 프레임이 없게 합니다.
@@ -131,6 +140,7 @@ fn main() {
                     draw::build_scenery,
                     draw::sync_pieces,
                     draw::dress_pieces,
+                    effects::spawn_effects,
                     camera::steer_camera,
                     draw::draw_overlays,
                 )
