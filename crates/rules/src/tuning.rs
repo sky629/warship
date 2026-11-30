@@ -209,16 +209,27 @@ pub enum SkillEffect {
 pub struct GearSpec {
     pub name: &'static str,
     pub price: u32,
-    pub effect: GearEffect,
+    /// 이 장비가 주는 효과입니다. 장비 하나가 여러 효과를 줄 수 있습니다.
+    pub effects: Vec<GearEffect>,
 }
 
-/// 장비가 달려 있는 동안 배에 주는 효과입니다. 같은 장비를 여러 개 달면 효과가 더해집니다.
+impl GearSpec {
+    /// 속도를 올리는 돛인지입니다.
+    pub fn is_sail(&self) -> bool {
+        let sail = |effect: &GearEffect| matches!(effect, GearEffect::Sails { .. });
+        self.effects.iter().any(sail)
+    }
+}
+
+/// 장비가 달려 있는 동안 배에 주는 효과입니다. 돛을 뺀 효과는 장비를 여러 개 달면 더해집니다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GearEffect {
     /// 최대 HP를 올립니다.
     Planking { max_hp: u32 },
-    /// 속도를 백분율만큼 올립니다.
+    /// 속도를 백분율만큼 올립니다. 돛을 여러 개 달면 가장 큰 값 하나만 적용됩니다.
     Sails { speed_percent: u32 },
+    /// 속도를 백분율만큼 내립니다.
+    Drag { slow_percent: u32 },
     /// 떠 있는 동안 1초마다 HP를 회복합니다.
     Crew { repair_per_sec: u32 },
     /// 받는 피해를 백분율만큼 줄입니다. 스킬의 피해 감소와 더해지고, 합은 `ARMOR_CAP_PERCENT`를 넘지 않습니다.
@@ -642,10 +653,14 @@ impl Tuning {
             }
         }
         for gear in &self.gear {
-            if matches!(gear.effect, GearEffect::Plating { armor_percent } if armor_percent > ARMOR_CAP_PERCENT)
-            {
+            let heavy = |effect: &GearEffect| match *effect {
+                GearEffect::Plating { armor_percent } => armor_percent > ARMOR_CAP_PERCENT,
+                GearEffect::Drag { slow_percent } => slow_percent >= 100,
+                _ => false,
+            };
+            if gear.effects.is_empty() || gear.effects.iter().any(heavy) {
                 return Err(format!(
-                    "gear {}: plating takes at most {ARMOR_CAP_PERCENT} percent",
+                    "gear {}: an effect, plating of at most {ARMOR_CAP_PERCENT} percent and drag below 100 percent",
                     gear.name
                 ));
             }
@@ -897,10 +912,15 @@ impl Default for Tuning {
             reward,
             ports,
         };
-        let gear = |name, price, effect| GearSpec {
+        let planking = |max_hp| GearEffect::Planking { max_hp };
+        let plating = |armor_percent| GearEffect::Plating { armor_percent };
+        let drag = |slow_percent| GearEffect::Drag { slow_percent };
+        let sails = |speed_percent| GearEffect::Sails { speed_percent };
+        let crew = |repair_per_sec| GearEffect::Crew { repair_per_sec };
+        let gear = |name, price, effects: &[GearEffect]| GearSpec {
             name,
             price,
-            effect,
+            effects: effects.to_vec(),
         };
         // 모든 선체가 0번과 1번 스킬을 쓰고, 선체마다 고유한 스킬이 있습니다.
         let hull = |name, price, max_hp, speed, mounts, skills: &[u16]| HullSpec {
@@ -1638,15 +1658,28 @@ impl Default for Tuning {
                 trade("Ivory", 2400, 2700, [6, 4]),
                 trade("Jade", 2400, 2700, [9, 7]),
             ],
+            // 피복(HP와 장갑, 무거우면 느려짐), 갑판(HP), 돛(속도, 하나만 적용), 수리공(회복)의 네 계열입니다.
             gear: vec![
-                gear("Oak Planking", 700, GearEffect::Planking { max_hp: 250 }),
-                gear("Extra Sails", 900, GearEffect::Sails { speed_percent: 12 }),
-                gear("Shipwrights", 1100, GearEffect::Crew { repair_per_sec: 6 }),
+                gear("Tarred Hull", 150, &[planking(40), plating(3)]),
                 gear(
                     "Copper Sheathing",
-                    1400,
-                    GearEffect::Plating { armor_percent: 12 },
+                    550,
+                    &[planking(100), plating(7), drag(3)],
                 ),
+                gear("Iron Plating", 1850, &[planking(220), plating(13), drag(8)]),
+                gear("Oak Planking", 750, &[planking(250)]),
+                gear("Teak Decking", 2500, &[planking(500)]),
+                gear("Ironwood Decking", 4450, &[planking(700)]),
+                gear("Steel Bracing", 6500, &[planking(950)]),
+                gear("Great Keel", 23000, &[planking(2400), crew(8)]),
+                gear("Extra Sails", 350, &[sails(8)]),
+                gear("Lateen Rig", 750, &[sails(13)]),
+                gear("Storm Sails", 3950, &[sails(20)]),
+                gear("Deckhands", 180, &[crew(1)]),
+                gear("Carpenters", 400, &[crew(2)]),
+                gear("Shipwrights", 1200, &[crew(5)]),
+                gear("Master Shipwrights", 3600, &[crew(11)]),
+                gear("Dockyard Crew", 11000, &[crew(24)]),
             ],
             skills: vec![
                 skill("Patch Up", 600, SkillEffect::Repair { hp_per_rank: 80 }),
@@ -1866,7 +1899,7 @@ impl Default for Tuning {
             // 본진과 항구는 기본 무기와 기본 장비를 팔고 선체를 바꾸어 줍니다. 나머지는 섬의 항구가 팝니다.
             home_stock: Stock {
                 weapons: [15, 0, 1, 3, 16].map(WeaponId).to_vec(),
-                gear: vec![GearId(0), GearId(1)],
+                gear: [0, 1, 3, 8, 9, 11, 12].map(GearId).to_vec(),
                 supplies: supplies.clone(),
                 recipes: [0, 1, 2, 6, 7, 10, 14, 15, 23, 24, 30, 36, 39, 42]
                     .map(RecipeId)
@@ -2051,7 +2084,7 @@ impl Default for Tuning {
                         pos: Vec2::new(48.0, 46.0),
                         stock: Stock {
                             weapons: vec![WeaponId(35), WeaponId(47)],
-                            gear: vec![GearId(2), GearId(3)],
+                            gear: [2, 4, 5, 10, 13, 14].map(GearId).to_vec(),
                             supplies: supplies.clone(),
                             recipes: [22, 28, 33, 34, 43].map(RecipeId).to_vec(),
                             ..Stock::default()
@@ -2130,6 +2163,8 @@ impl Default for Tuning {
         for (name, hulls) in [("Gull Rock", navy), ("Pearl Shoal", corsair)] {
             if let Some(port) = tuning.map.ports.iter_mut().find(|port| port.name == name) {
                 port.stock.hulls = hulls;
+                // 가장 비싼 장비는 큰 선체를 바꾸어 주는 두 교역항이 팝니다.
+                port.stock.gear = [6, 7, 15].map(GearId).to_vec();
             }
         }
         tuning

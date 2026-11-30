@@ -29,7 +29,7 @@ fn a_new_ship_carries_the_start_weapons() {
 
 #[test]
 fn tunings_that_break_the_rules_are_refused() {
-    let broken: [fn(&mut Tuning); 57] = [
+    let broken: [fn(&mut Tuning); 59] = [
         |t| t.tick_hz = 0,
         |t| t.team_size = 0,
         |t| t.weapons[0].cooldown_ticks = 0,
@@ -71,8 +71,11 @@ fn tunings_that_break_the_rules_are_refused() {
         |t| t.recipes[0].parts.truncate(1),
         |t| t.recipes[0].result = WeaponId(99),
         |t| {
-            t.gear[3].effect = GearEffect::Plating { armor_percent: 81 };
+            t.gear[3].effects = vec![GearEffect::Plating { armor_percent: 81 }];
         },
+        // 효과가 없는 장비, 배를 세우는 장비입니다.
+        |t| t.gear[0].effects.clear(),
+        |t| t.gear[0].effects = vec![GearEffect::Drag { slow_percent: 100 }],
         |t| t.map.islands[0].radius = 0.0,
         // 맵의 가장자리에 붙은 섬, 다른 섬에 붙은 섬, 시작 자리를 덮은 섬, 라인을 막은 섬입니다.
         |t| t.map.islands[0].center = Vec2::new(5.5, 24.0),
@@ -97,7 +100,7 @@ fn tunings_that_break_the_rules_are_refused() {
         |t| t.home_stock.hulls.retain(|hull| *hull != HullId(2)),
         // 조합으로만 얻는 무기를 파는 상점, 없는 장비를 파는 상점입니다.
         |t| t.home_stock.weapons.push(WeaponId(5)),
-        |t| t.map.ports[2].stock.gear.push(GearId(9)),
+        |t| t.map.ports[2].stock.gear.push(GearId(99)),
         // 범위가 없는 폭탄과, 이어지는 시간이 없는 화염입니다.
         |t| t.weapons[4].shot = Shot::Bomb { radius: 0.0 },
         |t| {

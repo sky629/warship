@@ -259,9 +259,18 @@ fn wish(
     // 소모품을 사러 상점까지 가지는 않습니다. 그 칸은 다음에 상점에 들를 때까지 비워 둡니다.
     let free = free > 0 && !(reserved && kit.is_some());
     // 무기 둘에 장비 하나의 비율을 넘지 않는 동안에는 장비를 삽니다.
-    let wants_gear = !stock.gear.is_empty() && gear * 2 < carried.len();
+    // 본진이 파는 장비 가운데 비싼 것 셋을 번갈아 삽니다. 돛은 하나만 적용되므로 돛이 있으면 돛을 뺍니다.
+    let sailing = mounted().filter_map(|mount| mount.gear());
+    let sailing = sailing
+        .clone()
+        .any(|id| tuning.gear[usize::from(id.0)].is_sail());
+    let mut choices: Vec<usize> = stock.gear.iter().map(|id| usize::from(id.0)).collect();
+    choices.retain(|index| !(sailing && tuning.gear[*index].is_sail()));
+    choices.sort_by_key(|index| std::cmp::Reverse(tuning.gear[*index].price));
+    choices.truncate(3);
+    let wants_gear = !choices.is_empty() && gear * 2 < carried.len();
     if free && wants_gear {
-        let index = usize::from(stock.gear[gear % stock.gear.len()].0);
+        let index = choices[gear % choices.len()];
         return Some(Wish {
             command: Command::BuyGear(GearId(index as u16)),
             cost: tuning.gear[index].price,

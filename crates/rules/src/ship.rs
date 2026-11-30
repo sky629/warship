@@ -235,7 +235,7 @@ impl Ship {
     fn gear_effects<'a>(&'a self, tuning: &'a Tuning) -> impl Iterator<Item = GearEffect> + 'a {
         let gear = self.mounts.iter().flatten().filter_map(Mount::gear);
         let specs = gear.filter_map(|id| tuning.gear_of(id));
-        specs.map(|gear| gear.effect)
+        specs.flat_map(|gear| gear.effects.iter().copied())
     }
 
     /// 선체의 최대 HP에 장비가 올린 HP를 더한 값입니다.
@@ -247,13 +247,19 @@ impl Ship {
         tuning.hull(self.hull).max_hp + planking.sum::<u32>()
     }
 
-    /// `tick`에 이 배가 1초에 가는 거리입니다. 선체의 속도에 돛 장비와 속도 스킬의 백분율을 더해서 올리고, 적의 감속 스킬의 백분율만큼 줄입니다.
+    /// `tick`에 이 배가 1초에 가는 거리입니다. 선체의 속도에 가장 큰 돛 장비와 속도 스킬의 백분율을 더하고 무거운 장비의 백분율을 빼서 정하고, 적의 감속 스킬의 백분율만큼 줄입니다.
     pub fn speed(&self, tuning: &Tuning, tick: u64) -> f32 {
         let sails = self.gear_effects(tuning).map(|effect| match effect {
             GearEffect::Sails { speed_percent } => speed_percent,
             _ => 0,
         });
-        let percent = 100 + sails.sum::<u32>() + Boost::percent_at(self.sprint, tick);
+        let drag = self.gear_effects(tuning).map(|effect| match effect {
+            GearEffect::Drag { slow_percent } => slow_percent,
+            _ => 0,
+        });
+        let sails = sails.max().unwrap_or(0);
+        let percent = 100 + sails + Boost::percent_at(self.sprint, tick);
+        let percent = percent.saturating_sub(drag.sum::<u32>());
         let kept = 100 - Boost::percent_at(self.snare, tick).min(100);
         tuning.hull(self.hull).speed * (percent * kept) as f32 / 10_000.0
     }

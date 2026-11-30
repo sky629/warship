@@ -46,6 +46,8 @@ pub(crate) const PLANKING: GearId = GearId(0);
 pub(crate) const SAILS: GearId = GearId(1);
 pub(crate) const CREW: GearId = GearId(2);
 pub(crate) const PLATING: GearId = GearId(3);
+pub(crate) const BIG_SAILS: GearId = GearId(4);
+pub(crate) const HEAVY_PLANKING: GearId = GearId(5);
 /// 값이 100이고 (30, 10)의 교역항에서 화물을 실어 오면 250골드를 받는 교역입니다.
 pub(crate) const TRADE: TradeId = TradeId(0);
 /// 값이 50인 소모품입니다. 차례로 HP 200 회복, 20Tick 동안 속도 50% 증가, 20Tick 동안 받는 피해 50% 감소입니다.
@@ -267,11 +269,11 @@ fn hull(
     }
 }
 
-fn gear(effect: GearEffect) -> GearSpec {
+fn gear(effects: &[GearEffect]) -> GearSpec {
     GearSpec {
         name: "gear",
         price: 200,
-        effect,
+        effects: effects.to_vec(),
     }
 }
 
@@ -297,7 +299,7 @@ fn open_sea_tuning() -> Tuning {
     // 본진과 항구는 표에 있는 것을 모두 팔고, 교역항은 `GUN`과 용병만 팝니다.
     let everything = Stock {
         weapons: [GUN, LONG_GUN, SCATTER_GUN, BOMB, FIRE_GUN].to_vec(),
-        gear: [PLANKING, SAILS, CREW, PLATING].to_vec(),
+        gear: [PLANKING, SAILS, CREW, PLATING, BIG_SAILS, HEAVY_PLANKING].to_vec(),
         supplies: [KIT, SPARE_SAILS, SANDBAGS].to_vec(),
         recipes: vec![TWIN_GUNS],
         hulls: vec![HullId(0), BIG_HULL],
@@ -451,10 +453,15 @@ fn open_sea_tuning() -> Tuning {
             }),
         ],
         gear: vec![
-            gear(GearEffect::Planking { max_hp: 300 }),
-            gear(GearEffect::Sails { speed_percent: 25 }),
-            gear(GearEffect::Crew { repair_per_sec: 5 }),
-            gear(GearEffect::Plating { armor_percent: 20 }),
+            gear(&[GearEffect::Planking { max_hp: 300 }]),
+            gear(&[GearEffect::Sails { speed_percent: 25 }]),
+            gear(&[GearEffect::Crew { repair_per_sec: 5 }]),
+            gear(&[GearEffect::Plating { armor_percent: 20 }]),
+            gear(&[GearEffect::Sails { speed_percent: 50 }]),
+            gear(&[
+                GearEffect::Planking { max_hp: 100 },
+                GearEffect::Drag { slow_percent: 25 },
+            ]),
         ],
         recipes: vec![Recipe {
             parts: vec![GUN, GUN],

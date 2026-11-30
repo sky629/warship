@@ -378,13 +378,15 @@ fn traits_text(hull: &HullSpec) -> String {
 }
 
 /// 화면에 그대로 보이는 문장입니다.
-fn effect_text(effect: GearEffect) -> String {
-    match effect {
+fn effect_text(effects: &[GearEffect]) -> String {
+    let text = |effect: &GearEffect| match *effect {
         GearEffect::Planking { max_hp } => format!("HP +{max_hp}"),
-        GearEffect::Sails { speed_percent } => format!("속도 +{speed_percent}%"),
+        GearEffect::Sails { speed_percent } => format!("속도 +{speed_percent}% (돛은 하나만 적용)"),
+        GearEffect::Drag { slow_percent } => format!("속도 -{slow_percent}%"),
         GearEffect::Crew { repair_per_sec } => format!("1초에 HP +{repair_per_sec}"),
         GearEffect::Plating { armor_percent } => format!("받는 피해 -{armor_percent}%"),
-    }
+    };
+    effects.iter().map(text).collect::<Vec<_>>().join(", ")
 }
 
 fn wire_weapon(spec: &WeaponSpec) -> WireWeapon {
@@ -464,7 +466,7 @@ impl Welcome {
                 .map(|gear| WireGear {
                     name: gear.name.to_string(),
                     price: gear.price,
-                    effect: effect_text(gear.effect),
+                    effect: effect_text(&gear.effects),
                 })
                 .collect(),
             recipes: tuning

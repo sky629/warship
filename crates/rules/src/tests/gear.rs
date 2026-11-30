@@ -1,8 +1,8 @@
 //! 장비와 무기의 조합을 확인합니다. 무기와 장비는 같은 칸을 나누어 씁니다. 배는 자기 진영의 본진 옆에 2000골드를 가지고 있습니다.
 
 use super::support::{
-    BIG_GUN, BIG_HULL, BRACE, CREW, GUN, LONG_GUN, PLANKING, PLATING, SAILS, Scenario, TWIN_GUNS,
-    assert_close,
+    BIG_GUN, BIG_HULL, BIG_SAILS, BRACE, CREW, GUN, HEAVY_PLANKING, LONG_GUN, PLANKING, PLATING,
+    SAILS, Scenario, TWIN_GUNS, assert_close,
 };
 use crate::command::{Command, Refusal};
 use crate::ids::{GearId, HullId, RecipeId, ShipId, Team, WeaponId};
@@ -124,6 +124,25 @@ fn sails_make_the_ship_faster() {
 
     // 1초에 4타일의 125%를 갑니다.
     assert_close(s.ship(ship).pos.x, 16.0);
+}
+
+#[test]
+fn only_the_largest_sail_counts_and_heavy_gear_slows_the_ship() {
+    let (mut s, ship) = customer();
+    s.command(ship, Command::ChangeHull(BIG_HULL));
+    let tuning = s.sim.tuning().clone();
+    let tick = s.sim.tick();
+    let base = s.ship(ship).speed(&tuning, tick);
+    let hp = s.ship(ship).max_hp(&tuning);
+
+    s.command(ship, Command::BuyGear(SAILS));
+    s.command(ship, Command::BuyGear(BIG_SAILS));
+    assert_close(s.ship(ship).speed(&tuning, tick), base * 1.5);
+
+    // 장비 하나가 HP를 올리고 속도를 25% 내립니다.
+    s.command(ship, Command::BuyGear(HEAVY_PLANKING));
+    assert_close(s.ship(ship).speed(&tuning, tick), base * 1.25);
+    assert_eq!(s.ship(ship).max_hp(&tuning), hp + 100);
 }
 
 #[test]

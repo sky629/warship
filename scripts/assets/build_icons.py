@@ -176,6 +176,27 @@ def pips(count):
     return union(*[circle(0.5 + (index - (count - 1) / 2) * 0.09, 0.9, 0.028) for index in range(count)])
 
 
+def sheath():
+    """선체를 덮는 피복입니다. 방패의 모양입니다."""
+    return polygon([(0.24, 0.14), (0.76, 0.14), (0.76, 0.46), (0.5, 0.78), (0.24, 0.46)])
+
+
+def planks():
+    """나란히 놓은 판재 세 장입니다."""
+    return union(*[box(0.5, 0.24 + index * 0.2, 0.32, 0.075, 0.015) for index in range(3)])
+
+
+def sail():
+    """돛대와 바람을 받은 돛입니다."""
+    cloth = polygon([(0.34, 0.16), (0.78, 0.6), (0.34, 0.66)])
+    return union(capsule(0.28, 0.1, 0.28, 0.78, 0.02), cloth)
+
+
+def hammer():
+    """수리공의 망치입니다."""
+    return union(capsule(0.3, 0.74, 0.6, 0.36, 0.035), box(0.62, 0.33, 0.17, 0.08, 0.02, 38.0))
+
+
 def drawn(shape):
     return ("drawn", shape)
 
@@ -253,10 +274,22 @@ ICONS = [
     ("weapons", "boarding_carronade", [drawn(moved(gun(0.5, 0.25), -0.06, 0.04)), drawn(hook(0.8, 0.26))]),
     ("weapons", "dismaster", [drawn(moved(gun(0.7, 0.16), -0.04, 0.05)), drawn(bar(0.8, 0.2, 1.2))]),
     ("weapons", "breaching_culverin", [drawn(moved(gun(0.74, 0.15), -0.04, 0.05)), drawn(stone(0.8, 0.2, 0.09))]),
-    ("gear", "oak_planking", [board("resource_planks")]),
-    ("gear", "extra_sails", [board("flag_triangle")]),
-    ("gear", "shipwrights", [game("wrench")]),
-    ("gear", "copper_sheathing", [board("shield")]),
+    ("gear", "tarred_hull", [drawn(sheath()), drawn(pips(1))]),
+    ("gear", "copper_sheathing", [drawn(sheath()), drawn(pips(2))]),
+    ("gear", "iron_plating", [drawn(sheath()), drawn(pips(3))]),
+    ("gear", "oak_planking", [drawn(planks()), drawn(pips(1))]),
+    ("gear", "teak_decking", [drawn(planks()), drawn(pips(2))]),
+    ("gear", "ironwood_decking", [drawn(planks()), drawn(pips(3))]),
+    ("gear", "steel_bracing", [drawn(planks()), drawn(pips(4))]),
+    ("gear", "great_keel", [drawn(planks()), drawn(pips(5))]),
+    ("gear", "extra_sails", [drawn(sail()), drawn(pips(1))]),
+    ("gear", "lateen_rig", [drawn(sail()), drawn(pips(2))]),
+    ("gear", "storm_sails", [drawn(sail()), drawn(pips(3))]),
+    ("gear", "deckhands", [drawn(hammer()), drawn(pips(1))]),
+    ("gear", "carpenters", [drawn(hammer()), drawn(pips(2))]),
+    ("gear", "shipwrights", [drawn(hammer()), drawn(pips(3))]),
+    ("gear", "master_shipwrights", [drawn(hammer()), drawn(pips(4))]),
+    ("gear", "dockyard_crew", [drawn(hammer()), drawn(pips(5))]),
     ("supplies", "repair_kit", [game("plus")]),
     ("supplies", "spare_canvas", [board("flag_square")]),
     ("supplies", "sandbags", [board("pouch")]),
