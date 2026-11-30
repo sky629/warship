@@ -11,7 +11,7 @@ Every file in this folder is either made by a script in `scripts/assets/` or com
 | `sounds/buy.ogg`, `sounds/refuse.ogg` | Interface Sounds by Kenney (https://kenney.nl/assets/interface-sounds) | `scripts/assets/build_sounds.py` |
 | the other files in `sounds/` | synthesized, no outside material | `scripts/assets/build_sounds.py` |
 | `icons/` | pictograms from Board Game Icons and Game Icons by Kenney (https://kenney.nl/assets/board-game-icons, https://kenney.nl/assets/game-icons); cannons, ships, shots and tiles are drawn by the script | `scripts/assets/build_icons.py` |
-| `ui/`, `textures/water.png` | drawn by the script, no outside material | `scripts/assets/build_ui.py` |
+| `ui/` | drawn by the script, no outside material | `scripts/assets/build_ui.py` |
 | `music/start.ogg` | Pirate Game Tune by Tozan (https://opengameart.org/content/pirate-game-tune), volume changed | `scripts/assets/build_music.py` |
 | `music/battle.ogg` | Boss Battle Music by Juhani Junkala / SubspaceAudio (https://opengameart.org/content/boss-battle-music), the seamless loop, volume changed | `scripts/assets/build_music.py` |
 | `fonts/ui.ttf` | NanumGothic Bold, Copyright (c) 2010 NHN Corporation (https://github.com/google/fonts/tree/main/ofl/nanumgothic), unchanged. It has the Korean letters of the game's text. SIL Open Font License 1.1; the license text is `fonts/OFL.txt` and stays next to the font. | copied |

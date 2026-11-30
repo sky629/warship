@@ -24,6 +24,7 @@ mod sound;
 mod start;
 mod storage;
 mod ui;
+mod water;
 
 use bevy::prelude::*;
 use warship_client_core::LaunchOptions;
@@ -78,6 +79,7 @@ fn main() {
         ..default()
     });
     app.add_plugins(plugins);
+    app.add_plugins(bevy::pbr::MaterialPlugin::<water::WaterMaterial>::default());
     net::install(&mut app, launch);
     let in_room = resource_equals(Screen::Room);
     app.insert_resource(ClearColor(draw::SEA))

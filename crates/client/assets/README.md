@@ -48,10 +48,15 @@ A missing model is drawn with the built-in shape.
 
 | File | Use |
 |---|---|
-| `textures/water.png` | The water. It repeats; one copy covers 24 x 24 tiles. Make it seamless, and avoid a strong motif: a motif shows as a grid when the view is far. |
 | `textures/island.png` | The built-in island shape. It is stretched once over the top of each island and wraps around the side. Not used when `models/scenery/island.glb` exists. |
 
-Without these files the water and the islands are flat colors.
+Without this file the islands are a flat color.
+
+## Shaders
+
+| File | Use |
+|---|---|
+| `shaders/water.wesl` | The water. It moves the waves with time, and draws foam at the shores of the islands and on the crests. The game needs this file. |
 
 ## Sounds and music
 

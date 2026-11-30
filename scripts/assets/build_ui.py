@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""패널의 바탕, 시작 화면의 그림, 미니맵의 표식, 수면의 질감을 `crates/client/assets`에 만듭니다.
+"""패널의 바탕, 시작 화면의 그림, 미니맵의 표식을 `crates/client/assets`에 만듭니다.
 
 사용법: python3 scripts/assets/build_ui.py
 
@@ -72,36 +72,11 @@ def marks():
         canvas.save(OUT / f"ui/minimap/{name}.png")
 
 
-def water():
-    """수면의 질감입니다. 가로와 세로로 이어 붙여도 이음매가 없습니다.
-
-    한 장이 넓은 수면(24 x 24 타일)을 덮습니다. 방향과 간격이 다른 물결 여러 개를 겹쳐서, 같은 무늬가 되풀이되는 것이 눈에 띄지 않게 합니다.
-    """
-    size = 512
-    canvas = Canvas(size)
-    turn = 2.0 * math.pi
-    # 물결마다 가로와 세로의 주기의 수, 세기, 굽이의 세기입니다. 주기의 수가 정수여서 이음매가 없습니다.
-    waves = [(7, 4, 1.0, 1.6), (-5, 9, 0.8, 1.2), (11, -3, 0.6, 1.4), (-8, -10, 0.5, 0.9), (4, 15, 0.4, 1.1), (17, 6, 0.3, 0.7)]
-    for py in range(size):
-        y = py / size
-        for px in range(size):
-            x = px / size
-            ripple = 0.0
-            for index, (fx, fy, gain, bend) in enumerate(waves):
-                sway = bend * math.sin(turn * ((index + 2) * y - (index + 1) * x) + index)
-                ripple += gain * math.sin(turn * (fx * x + fy * y) + sway)
-            crest = max(0.0, ripple - 2.3)
-            shade = 0.018 * ripple
-            canvas.pixels[py * size + px] = [0.17 + shade + 0.12 * crest, 0.32 + shade + 0.13 * crest, 0.45 + shade + 0.11 * crest, 1.0]
-    canvas.save(OUT / "textures/water.png")
-
-
 def main():
     panel()
     marks()
-    water()
     start()
-    print("ui/panel.png ui/start.png ui/minimap/*.png textures/water.png")
+    print("ui/panel.png ui/start.png ui/minimap/*.png")
 
 
 if __name__ == "__main__":

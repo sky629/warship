@@ -3,13 +3,15 @@
 //! 게임은 수면 위의 평면에서 진행되므로, 높이는 화면에만 있습니다. 배, NPC 배, 건물, 포탄은 간단한 입체 도형이고,
 //! 스냅샷에 있는 개체마다 도형 하나를 두고 프레임마다 위치를 맞춥니다(`sync_pieces`).
 //! HP 막대, 사거리, 라인, 목적지는 선으로 그립니다(`draw_overlays`). 카메라는 `camera`가 움직입니다.
+//! 해가 그림자를 만들고, 밝은 곳은 번지고, 먼 곳은 안개에 덮입니다. 수면은 `water`가 그립니다.
 
 use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_2;
 
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::gltf::{GltfAssetLabel, GltfMaterialName};
-use bevy::image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
-use bevy::math::Affine2;
+use bevy::light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap};
+use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldAssetRoot;
 use warship_client_core::{Frame, ModelKind, Phase, model_path, shot_models};
@@ -17,11 +19,17 @@ use warship_protocol::{WireShot, WireStructureKind, WireTeam};
 
 use crate::camera::{CAMERA_OFFSET, Rig};
 use crate::net::{CurrentFrame, Destination, LeavePrompt, Net};
+use crate::water::{self, WaterMaterial};
 use crate::{shapes, ui};
 
-/// 맵 밖의 바다와 하늘의 색입니다.
-pub const SEA: Color = Color::srgb(0.03, 0.07, 0.1);
-const WATER: Color = Color::srgb(0.07, 0.22, 0.32);
+/// 먼 바다와 하늘의 색입니다. 먼 곳은 안개가 이 색으로 덮습니다.
+pub const SEA: Color = Color::srgb(0.42, 0.56, 0.66);
+/// 해의 빛의 색입니다.
+const SUN: Color = Color::srgb(1.0, 0.94, 0.82);
+/// 그늘을 채우는 하늘의 빛의 색입니다.
+const SKY: Color = Color::srgb(0.62, 0.76, 1.0);
+/// 안개가 시작하는 거리와, 모두 덮는 거리입니다. 카메라에서 잰 거리입니다.
+const FOG: (f32, f32) = (70.0, 190.0);
 const ISLAND: Color = Color::srgb(0.42, 0.5, 0.28);
 const PORT: Color = Color::srgb(0.95, 0.8, 0.3);
 const FIRE: Color = Color::srgb(1.0, 0.65, 0.05);
@@ -55,11 +63,8 @@ const HP_BACK: Color = Color::srgb(0.35, 0.1, 0.1);
 const LINE_HEIGHT: f32 = 0.05;
 /// 섬의 높이입니다.
 const ISLAND_HEIGHT: f32 = 0.5;
-/// 수면과 섬의 질감입니다. 에셋 폴더에 있으면 씁니다.
-const WATER_TEXTURE: &str = "textures/water.png";
+/// 섬의 질감입니다. 에셋 폴더에 있으면 씁니다.
 const LAND_TEXTURE: &str = "textures/island.png";
-/// 질감 한 장이 덮는 넓이의 한 변(타일)입니다.
-const TEXTURE_TILES: f32 = 24.0;
 
 /// 타일 좌표를 수면 위의 점으로 바꿉니다.
 pub fn on_water(pos: warship_rules::Vec2) -> Vec3 {
@@ -147,7 +152,6 @@ pub struct Look {
     wild: Handle<StandardMaterial>,
     sunk: Handle<StandardMaterial>,
     land: Handle<StandardMaterial>,
-    sea: Handle<StandardMaterial>,
     /// 어느 진영의 것도 아닌 교역항의 재질입니다.
     neutral: Handle<StandardMaterial>,
     /// 불을 붙이는 포탄의 재질입니다.
@@ -177,48 +181,57 @@ pub fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    // 밝은 곳이 번지고, 먼 곳은 안개에 덮입니다.
     commands.spawn((
         Camera3d::default(),
-        Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
-    // 해가 남서쪽 위에서 비춥니다.
-    commands.spawn((
-        DirectionalLight {
-            illuminance: 5000.0,
+        Tonemapping::TonyMcMapface,
+        Bloom::NATURAL,
+        DistanceFog {
+            color: SEA,
+            falloff: FogFalloff::Linear {
+                start: FOG.0,
+                end: FOG.1,
+            },
             ..default()
         },
-        Transform::from_xyz(-8.0, 20.0, 12.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_translation(CAMERA_OFFSET).looking_at(Vec3::ZERO, Vec3::Y),
     ));
+    // 해가 남서쪽 위에서 비추고 그림자를 만듭니다. 그림자는 카메라가 가장 멀리 물러났을 때 보이는 넓이까지 그립니다.
+    commands.spawn((
+        DirectionalLight {
+            color: SUN,
+            illuminance: 9_000.0,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        CascadeShadowConfigBuilder {
+            num_cascades: 2,
+            first_cascade_far_bound: 45.0,
+            maximum_distance: 130.0,
+            ..default()
+        }
+        .build(),
+        Transform::from_xyz(-10.0, 16.0, 9.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.insert_resource(DirectionalLightShadowMap { size: 2048 });
     commands.insert_resource(GlobalAmbientLight {
-        brightness: 150.0,
+        color: SKY,
+        brightness: 260.0,
         ..default()
     });
-    // 수면과 섬은 에셋 폴더에 질감이 있으면 그 질감으로 그립니다. 질감은 되풀이해서 깝니다.
-    let tiled = |settings: &mut ImageLoaderSettings| {
-        settings.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-            address_mode_u: ImageAddressMode::Repeat,
-            address_mode_v: ImageAddressMode::Repeat,
-            ..ImageSamplerDescriptor::linear()
-        });
-    };
-    let mut ground = |color: Color, texture: &'static str| {
-        let texture = ui::has(texture).then(|| {
-            let builder = assets.load_builder().with_settings(tiled);
-            builder.load::<Image>(texture)
-        });
-        materials.add(StandardMaterial {
-            // 질감이 있으면 질감의 색을 그대로 보여 줍니다.
-            base_color: if texture.is_some() {
-                Color::WHITE
-            } else {
-                color
-            },
-            base_color_texture: texture,
-            perceptual_roughness: 0.9,
-            ..default()
-        })
-    };
-    let (land, sea) = (ground(ISLAND, LAND_TEXTURE), ground(WATER, WATER_TEXTURE));
+    // 섬은 에셋 폴더에 질감이 있으면 그 질감으로 그립니다.
+    let texture = ui::has(LAND_TEXTURE).then(|| assets.load::<Image>(LAND_TEXTURE));
+    let land = materials.add(StandardMaterial {
+        // 질감이 있으면 질감의 색을 그대로 보여 줍니다.
+        base_color: if texture.is_some() {
+            Color::WHITE
+        } else {
+            ISLAND
+        },
+        base_color_texture: texture,
+        perceptual_roughness: 0.9,
+        ..default()
+    });
     let mut matte = |color: Color| {
         materials.add(StandardMaterial {
             base_color: color,
@@ -232,7 +245,6 @@ pub fn setup(
         wild: matte(WILD),
         sunk: matte(SUNK),
         land,
-        sea,
         neutral: matte(PORT),
         fire: matte(FIRE),
         // 모양의 바닥이 높이 0입니다. NPC 배는 배의 모양을 작게 줄인 것입니다.
@@ -295,7 +307,7 @@ pub fn build_scenery(
     net: NonSend<Net>,
     look: Res<Look>,
     scenery: Query<(), With<Scenery>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut waters: ResMut<Assets<WaterMaterial>>,
     mut commands: Commands,
 ) {
     let Some(welcome) = net.session.welcome() else {
@@ -304,18 +316,9 @@ pub fn build_scenery(
     if !scenery.is_empty() {
         return;
     }
-    let (width, height) = (welcome.map_width, welcome.map_height);
-    // 수면의 질감은 맵의 크기와 관계없이 같은 크기로 되풀이합니다.
-    if let Some(mut sea) = materials.get_mut(&look.sea) {
-        sea.uv_transform = Affine2::from_scale(Vec2::new(width, height) / TEXTURE_TILES);
-    }
-    commands.spawn((
-        Scenery,
-        Mesh3d(look.water.clone()),
-        MeshMaterial3d(look.sea.clone()),
-        Transform::from_xyz(width / 2.0, 0.0, -height / 2.0)
-            .with_scale(Vec3::new(width, 1.0, height)),
-    ));
+    let sea = waters.add(water::material(&welcome.islands));
+    let map = (welcome.map_width, welcome.map_height);
+    commands.spawn((Scenery, water::plane(look.water.clone(), sea, map)));
     // 섬의 모형은 반지름이 1이고 바닥이 수면입니다. 섬마다 반지름에 맞춰서 키웁니다.
     // 모형이 없으면 납작한 원기둥이고, 원기둥의 가운데가 높이의 반에 오게 놓습니다.
     let island_model = [model_path(ModelKind::Scenery, "island")];
