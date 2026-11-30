@@ -528,6 +528,7 @@ fn open_sea_tuning() -> Tuning {
             vision: 9.0,
             weapon: gun("creep gun", 5.0, Hits::ShipsAndStructures),
             bounty: 20,
+            team_bounty: 0,
         }],
         waves: Vec::new(),
         economy: EconomyTuning { income_per_sec: 2 },

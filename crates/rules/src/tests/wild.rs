@@ -122,3 +122,31 @@ fn a_hire_is_refused_without_a_lane_a_harbor_or_gold() {
     s.run_ticks(1);
     assert_eq!(s.sim.creeps().count(), 1, "only the monster is there");
 }
+
+#[test]
+fn a_boss_pays_every_ship_of_the_team_that_sank_it() {
+    let mut s = Scenario::with_tuning(|tuning| {
+        tuning.economy.income_per_sec = 0;
+        tuning.creeps[0].team_bounty = 50;
+        tuning.map.camps.push(Camp {
+            pos: Vec2::new(20.0, 20.0),
+            creep: 0,
+            respawn_ticks: 1000,
+        });
+    });
+    let ship = s.ship_at(Team::RED, 23.0, 20.0);
+    let mate = s.ship_at(Team::RED, 60.0, 60.0);
+    let enemy = s.ship_at(Team::BLUE, 60.0, 20.0);
+    s.arm(ship, GUN);
+    let gold = |s: &Scenario| [ship, mate, enemy].map(|id| s.ship(id).gold);
+    let before = gold(&s);
+
+    s.run_ticks(400);
+
+    assert_eq!(wild(&s), []);
+    assert_eq!(
+        gold(&s),
+        [before[0] + 70, before[1] + 50, before[2]],
+        "the bounty for the ship that sank it and the team bounty for both"
+    );
+}

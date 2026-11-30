@@ -179,6 +179,8 @@ const NAMES: &[(&str, &str)] = &[
     ("Trade Wind", "무역풍"),
     // NPC 배
     ("Sea Raider", "해적선"),
+    ("Sea Serpent", "바다뱀"),
+    ("Kraken", "크라켄"),
     // 항구
     ("Base and harbors", "본진과 항구"),
     ("North Port", "북쪽 항구"),

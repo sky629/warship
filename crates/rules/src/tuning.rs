@@ -382,6 +382,8 @@ pub struct CreepSpec {
     pub weapon: WeaponSpec,
     /// 이 NPC 배를 가라앉힌 배가 받는 골드입니다.
     pub bounty: u32,
+    /// 가라앉힌 배의 진영의 모든 배가 따로 받는 골드입니다.
+    pub team_bounty: u32,
 }
 
 /// 항구가 NPC 배를 되풀이해서 내보내는 일정 하나입니다.
@@ -1999,6 +2001,7 @@ impl Default for Tuning {
                     vision: 7.0,
                     weapon: gun("Cutter Gun", 6, 4.0, 20, 14.0, both),
                     bounty: 120,
+                    team_bounty: 0,
                 },
                 CreepSpec {
                     name: "Brig",
@@ -2007,6 +2010,7 @@ impl Default for Tuning {
                     vision: 8.0,
                     weapon: gun("Brig Gun", 16, 5.5, 30, 14.0, both),
                     bounty: 300,
+                    team_bounty: 0,
                 },
                 // 자리를 지키는 중립 몬스터입니다. 일정에 없으므로 항구에서 나오지 않습니다.
                 CreepSpec {
@@ -2016,6 +2020,30 @@ impl Default for Tuning {
                     vision: 6.0,
                     weapon: gun("Raider Gun", 22, 4.5, 24, 14.0, both),
                     bounty: 900,
+                    team_bounty: 0,
+                },
+                // 진영마다 가까운 쪽에 둘씩 있는 큰 중립 몬스터입니다.
+                CreepSpec {
+                    name: "Sea Serpent",
+                    max_hp: 2000,
+                    speed: 1.0,
+                    vision: 6.0,
+                    weapon: gun("Serpent Bite", 40, 4.5, 20, 14.0, both),
+                    bounty: 1500,
+                    team_bounty: 0,
+                },
+                // 북쪽 교역 구역의 끝에 있는 보스입니다. 둘레의 배를 함께 치고, 가라앉히면 진영의 모든 배가 골드를 받습니다.
+                CreepSpec {
+                    name: "Kraken",
+                    max_hp: 7000,
+                    speed: 1.0,
+                    vision: 6.0,
+                    weapon: with(
+                        Shot::Scatter { radius: 1.5 },
+                        gun("Kraken Lash", 90, 4.0, 20, 14.0, both),
+                    ),
+                    bounty: 2000,
+                    team_bounty: 1000,
                 },
             ],
             waves: vec![
@@ -2137,15 +2165,27 @@ impl Default for Tuning {
                     }),
                 )
                 .collect(),
-                // 라인과 라인 사이, 섬과 섬 사이의 물길입니다. 라인의 NPC 배의 시야 밖입니다.
-                camps: [(40.0, 60.0), (56.0, 60.0), (40.0, 40.0), (56.0, 40.0)]
-                    .into_iter()
-                    .map(|(x, y)| Camp {
-                        pos: Vec2::new(x, y),
-                        creep: 2,
-                        respawn_ticks: 2400,
-                    })
-                    .collect(),
+                // 해적선은 라인과 라인 사이, 섬과 섬 사이의 물길에 있습니다. 바다뱀은 같은 물길에서 진영마다 가까운 쪽에 둘씩 있습니다.
+                // 크라켄은 북쪽 교역 구역의 북쪽 끝에 진영마다 가까운 쪽에 하나씩 있습니다. 모두 라인의 NPC 배의 시야 밖이고 교역항을 잇는 길에서 떨어져 있습니다.
+                camps: [
+                    (40.0, 60.0, 2, 2400),
+                    (56.0, 60.0, 2, 2400),
+                    (40.0, 40.0, 2, 2400),
+                    (56.0, 40.0, 2, 2400),
+                    (24.0, 60.0, 3, 3600),
+                    (72.0, 60.0, 3, 3600),
+                    (24.0, 40.0, 3, 3600),
+                    (72.0, 40.0, 3, 3600),
+                    (35.0, 97.5, 4, 9600),
+                    (61.0, 97.5, 4, 9600),
+                ]
+                .into_iter()
+                .map(|(x, y, creep, respawn_ticks)| Camp {
+                    pos: Vec2::new(x, y),
+                    creep,
+                    respawn_ticks,
+                })
+                .collect(),
             },
         };
         // 선체를 파는 곳입니다. 본진과 항구는 6000골드까지의 선체와 교역선을, 북쪽 가운데의 교역항은 해군의 큰 선체를,

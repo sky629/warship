@@ -1,6 +1,7 @@
 //! 골드와 경험치입니다. 모든 배가 1초마다 수입을 받고, 적을 가라앉히거나 건물을 파괴한 포탄을 쏜 배가 보상을 받습니다.
 //! 플레이어의 배를 NPC 배나 건물이 가라앉히면, 그 배를 최근에 마지막으로 맞힌 배가 가라앉힌 배로서 보상을 받습니다.
 //! 플레이어의 배가 가라앉으면, 그 배를 최근에 맞힌 다른 배들도 준 피해의 비율만큼 도움의 보상을 받습니다.
+//! 보스인 NPC 배를 가라앉히면 가라앉힌 배의 진영의 모든 배가 골드를 따로 받습니다.
 //! 그 자리 가까이에 있던 배는 경험치를 받습니다. 배마다 가라앉힌 적의 수와 가라앉은 횟수도 여기서 셉니다.
 
 use crate::ids::ShipId;
@@ -59,6 +60,22 @@ pub(crate) fn pay_bounties(world: &mut World, tuning: &Tuning, kills: &[Kill], t
             }
             if gold > 0 {
                 world.note(tick, at, gold, NoteKind::Gold { ship: id });
+            }
+        }
+        let team_bounty = match kill.target {
+            Target::Creep(id) => world.creeps.get(&id).map(|creep| creep.kind),
+            Target::Ship(_) | Target::Structure(_) => None,
+        };
+        let team_bounty = team_bounty.map_or(0, |kind| tuning.creeps[kind].team_bounty);
+        let winners = by.and_then(|id| world.ships.get(&id)).map(|ship| ship.team);
+        if let Some(winners) = winners.filter(|_| team_bounty > 0) {
+            let mut notes = Vec::new();
+            for ship in world.ships.values_mut().filter(|ship| ship.team == winners) {
+                ship.gold += team_bounty;
+                notes.push((ship.id, ship.pos));
+            }
+            for (id, at) in notes {
+                world.note(tick, at, team_bounty, NoteKind::Gold { ship: id });
             }
         }
         if let Target::Ship(id) = kill.target

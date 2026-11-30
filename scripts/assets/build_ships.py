@@ -37,6 +37,7 @@ MATERIALS = {
     "cream": ((0.9, 0.87, 0.78), None),
     "iron": ((0.42, 0.44, 0.48), None),
     "green": ((0.22, 0.42, 0.3), None),
+    "kraken": ((0.5, 0.2, 0.3), None),
     "mast": ((0.35, 0.24, 0.15), None),
     "canvas": ((0.85, 0.8, 0.68), None),
     "lamp": ((1.0, 0.8, 0.3), (0.9, 0.6, 0.1)),
@@ -887,11 +888,64 @@ def file_name(hull):
     return "".join(letter if letter.isalnum() else "_" for letter in hull.lower())
 
 
+class Beast:
+    """배가 아닌 중립 몬스터의 모형입니다. 길이는 1이고, 물에 잠기는 굽이가 없습니다."""
+
+    height = 0.0
+
+    def __init__(self):
+        self.parts = []
+
+    def limb(self, material, points, r0, r1):
+        """점들을 차례로 잇는 굽은 몸입니다. 굵기가 `r0`에서 `r1`로 바뀝니다."""
+        last = len(points) - 1
+        for index in range(last):
+            near = r0 + (r1 - r0) * index / last
+            far = r0 + (r1 - r0) * (index + 1) / last
+            self.parts.append(rod(material, points[index], points[index + 1], near, far, sides=8))
+
+
+def sea_serpent():
+    """물 위로 등을 세 번 내민 바다뱀입니다. 머리를 들고 있습니다."""
+    beast = Beast()
+    spine = []
+    for step in range(25):
+        t = step / 24
+        spine.append((-0.5 + 0.8 * t, 0.13 * math.sin(t * 3.0 * math.pi) - 0.03, 0.05 * math.sin(t * 2.0 * math.pi)))
+    beast.limb("green", spine, 0.03, 0.06)
+    neck = [(0.3, -0.03, 0.0), (0.36, 0.1, 0.0), (0.4, 0.2, 0.0), (0.46, 0.24, 0.0)]
+    beast.limb("green", neck, 0.06, 0.05)
+    beast.parts.append(rod("green", (0.44, 0.24, 0.0), (0.56, 0.2, 0.0), 0.06, 0.025, sides=8))
+    for side in (-1.0, 1.0):
+        beast.parts.append(rod("lamp", (0.49, 0.25, 0.035 * side), (0.5, 0.25, 0.045 * side), 0.012))
+    for t in (0.17, 0.5, 0.83):
+        x = -0.5 + 0.8 * t
+        beast.parts.append(rod("ochre", (x, 0.1, 0.0), (x - 0.03, 0.2, 0.0), 0.03, 0.004, sides=4))
+    return beast
+
+
+def kraken():
+    """물 위로 머리와 다리 여덟을 내민 크라켄입니다."""
+    beast = Beast()
+    head = [(0.0, -0.05, 0.0), (0.0, 0.1, 0.0), (-0.02, 0.24, 0.0), (-0.06, 0.36, 0.0), (-0.12, 0.44, 0.0)]
+    beast.limb("kraken", head, 0.17, 0.05)
+    for side in (-1.0, 1.0):
+        beast.parts.append(rod("lamp", (0.13, 0.12, 0.07 * side), (0.16, 0.12, 0.08 * side), 0.03))
+    for arm in range(8):
+        turn = 2.0 * math.pi * (arm + 0.5) / 8
+        reach = [(0.2, -0.05), (0.3, 0.1), (0.38, 0.2), (0.44, 0.22), (0.5, 0.16)]
+        points = [(math.cos(turn) * out, up, math.sin(turn) * out) for out, up in reach]
+        beast.limb("kraken", points, 0.045, 0.012)
+    return beast
+
+
 # NPC 배의 이름과 모형을 만드는 함수입니다.
 CREEPS = {
     "Cutter": gunboat,
     "Brig": war_brig,
     "Sea Raider": raider,
+    "Sea Serpent": sea_serpent,
+    "Kraken": kraken,
 }
 
 
