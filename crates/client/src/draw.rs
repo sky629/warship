@@ -36,6 +36,10 @@ const CLOAKED: Color = Color::srgb(0.7, 0.5, 1.0);
 /// NPC 배를 그리는 크기의 배율입니다. 섬과 건물 사이에서 잘 보이게 모형을 키웁니다. 플레이어의 배는 서버가 알려 준 길이로 그립니다.
 const CREEPS: f32 = 1.5;
 /// 감속된 배의 둘레에 그리는 원의 색입니다.
+/// 스킬을 쓰지 못하는 배의 둘레의 원입니다.
+const SILENCED: Color = Color::srgb(0.75, 0.75, 0.8);
+/// 보호막이 남아 있는 배의 둘레의 원입니다.
+const SHIELDED: Color = Color::srgb(0.45, 0.65, 1.0);
 const SLOWED: Color = Color::srgb(0.4, 0.9, 0.9);
 const BORDER: Color = Color::srgb(0.35, 0.55, 0.65);
 const LANE: Color = Color::srgb(0.2, 0.36, 0.45);
@@ -678,6 +682,13 @@ fn draw_frame(gizmos: &mut Gizmos, frame: &Frame) {
         }
         if ship.slowed {
             flat_circle(gizmos, center, around(0.9), SLOWED);
+        }
+        if ship.silenced {
+            flat_circle(gizmos, center, around(1.2), SILENCED);
+        }
+        if ship.shielded {
+            flat_circle(gizmos, center, around(1.3), SHIELDED);
+            flat_circle(gizmos, center, around(1.35), SHIELDED);
         }
         if ship.cloaked {
             flat_circle(gizmos, center, around(1.1), CLOAKED);

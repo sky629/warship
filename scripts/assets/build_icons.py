@@ -350,6 +350,10 @@ ICONS = [
     ("skills", "plunder", [drawn(union(minus(circle(0.4, 0.58, 0.2), box(0.4, 0.58, 0.03, 0.1, 0.01)), minus(circle(0.66, 0.38, 0.15), box(0.66, 0.38, 0.025, 0.075, 0.01))))]),
     ("skills", "bastion", [drawn(minus(polygon([(0.2, 0.18), (0.8, 0.18), (0.8, 0.5), (0.5, 0.86), (0.2, 0.5)]), union(box(0.5, 0.44, 0.15, 0.04, 0.01), box(0.5, 0.44, 0.04, 0.15, 0.01))))]),
     ("skills", "trade_wind", [drawn(union(polygon([(0.56, 0.2), (0.86, 0.66), (0.56, 0.66)]), capsule(0.52, 0.16, 0.52, 0.78, 0.02), capsule(0.12, 0.36, 0.42, 0.36, 0.028), capsule(0.16, 0.52, 0.42, 0.52, 0.028), capsule(0.4, 0.8, 0.9, 0.8, 0.03)))]),
+    # 앞으로 뻗는 화살표 둘, 번지는 연기, 겹친 격벽입니다.
+    ("skills", "sea_dash", [drawn(union(*[polygon([(x, 0.26), (x + 0.26, 0.5), (x, 0.74), (x + 0.1, 0.5)]) for x in (0.2, 0.48)]))]),
+    ("skills", "powder_smoke", [drawn(union(circle(0.34, 0.56, 0.17), circle(0.54, 0.44, 0.2), circle(0.68, 0.6, 0.15), circle(0.48, 0.66, 0.14)))]),
+    ("skills", "sealed_bulkheads", [drawn(minus(box(0.5, 0.5, 0.32, 0.3, 0.04), box(0.5, 0.5, 0.24, 0.22, 0.02))), drawn(union(box(0.5, 0.5, 0.03, 0.22, 0.0), box(0.5, 0.5, 0.24, 0.03, 0.0)))]),
     ("hire", "sea_raider", [board("skull")]),
     ("hire", "captain", [drawn(union(polygon([(0.14, 0.56), (0.3, 0.24), (0.5, 0.38), (0.7, 0.24), (0.86, 0.56)]), box(0.5, 0.62, 0.38, 0.05, 0.02), circle(0.5, 0.8, 0.07)))]),
     ("hire", "tower_repair", [drawn(moved(scaled(hammer(), 0.8), -0.12, 0.02)), drawn(box(0.7, 0.5, 0.09, 0.2, 0.01)), drawn(box(0.7, 0.27, 0.12, 0.04, 0.01))]),

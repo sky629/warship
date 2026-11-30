@@ -77,6 +77,9 @@ pub(crate) const SCUTTLE: SkillId = SkillId(12);
 pub(crate) const TAILWIND: SkillId = SkillId(13);
 pub(crate) const FORTIFY: SkillId = SkillId(14);
 pub(crate) const SUMMON: SkillId = SkillId(15);
+pub(crate) const DASH: SkillId = SkillId(16);
+pub(crate) const SILENCE: SkillId = SkillId(17);
+pub(crate) const SHIELD: SkillId = SkillId(18);
 
 pub(crate) struct Scenario {
     pub sim: Sim,
@@ -107,7 +110,9 @@ impl Scenario {
     /// 10번(`FIRESTORM`)은 4타일 안의 적에 단계마다 피해 30을 주고 2초 동안 1초마다 단계마다 피해 5의 불을 붙임, 11번(`STRIKE`)은 8타일 안의 가장 가까운 적 하나에 단계마다 피해 100,
     /// 12번(`SCUTTLE`)은 4타일 안의 적(건물 포함)에 단계마다 피해 200을 주고 가라앉음,
     /// 13번(`TAILWIND`)은 4타일 안의 같은 진영의 배가 20Tick 동안 단계마다 속도 50% 증가,
-    /// 14번(`FORTIFY`)은 4타일 안의 같은 진영의 배가 20Tick 동안 단계마다 받는 피해 40% 감소, 15번(`SUMMON`)은 단계마다 NPC 배 두 척을 부름입니다.
+    /// 14번(`FORTIFY`)은 4타일 안의 같은 진영의 배가 20Tick 동안 단계마다 받는 피해 40% 감소, 15번(`SUMMON`)은 단계마다 NPC 배 두 척을 부름,
+    /// 16번(`DASH`)은 가는 길을 따라 단계마다 5타일을 바로 옮겨 감, 17번(`SILENCE`)은 4타일 안의 적의 배가 단계마다 20Tick 동안 스킬을 쓰지 못함,
+    /// 18번(`SHIELD`)은 40Tick 동안 받는 피해를 단계마다 50까지 대신 받음입니다.
     /// 0번 선체는 모든 스킬을 쓰고 교역을 합니다. 1번 선체는 `REPAIR`, `SALVO`, `RELOAD`, `BRACE`만 쓰고 교역을 하지 못합니다.
     pub fn open_sea() -> Scenario {
         Scenario::with_tuning(|_| {})
@@ -335,7 +340,8 @@ fn open_sea_tuning() -> Tuning {
                     2,
                     &[
                         REPAIR, SALVO, SPRINT, RELOAD, BRACE, RALLY, SNARE, CLOAK, BIND, DRAIN,
-                        FIRESTORM, STRIKE, SCUTTLE, TAILWIND, FORTIFY, SUMMON,
+                        FIRESTORM, STRIKE, SCUTTLE, TAILWIND, FORTIFY, SUMMON, DASH, SILENCE,
+                        SHIELD,
                     ],
                 )
             },
@@ -459,6 +465,17 @@ fn open_sea_tuning() -> Tuning {
             skill(SkillEffect::Summon {
                 creep: 0,
                 count_per_rank: 2,
+            }),
+            skill(SkillEffect::Dash {
+                distance_per_rank: 5.0,
+            }),
+            skill(SkillEffect::Silence {
+                radius: 4.0,
+                ticks_per_rank: 20,
+            }),
+            skill(SkillEffect::Shield {
+                amount_per_rank: 50,
+                ticks: 40,
             }),
         ],
         gear: vec![

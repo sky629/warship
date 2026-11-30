@@ -90,6 +90,10 @@ pub enum Refusal {
     RepairNotReady,
     /// 이 배가 임무를 받은 지 얼마 되지 않았습니다.
     MissionNotReady,
+    /// 적의 스킬 때문에 지금은 스킬을 쓰지 못합니다.
+    Silenced,
+    /// 가고 있는 길이 없어서 길을 따라 옮겨 가는 스킬을 쓰지 못합니다.
+    NoRoute,
     /// 이미 캡틴이 타고 있습니다. 먼저 내보냅니다.
     HasCaptain,
     /// 그 캡틴은 다른 배에 타고 있습니다.

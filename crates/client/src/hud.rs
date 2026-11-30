@@ -452,6 +452,8 @@ fn refusal_text(refusal: WireRefusal) -> &'static str {
         WireRefusal::NotSoldHere => "이 상점은 그것을 팔지 않습니다. 파는 곳은 상점 창에 있습니다",
         WireRefusal::NoHarbor => "그 라인의 우리 항구가 무너졌습니다",
         WireRefusal::NothingToRepair => "수리할 건물이 없습니다",
+        WireRefusal::Silenced => "적의 포연 때문에 지금은 스킬을 쓰지 못합니다",
+        WireRefusal::NoRoute => "갈 곳을 먼저 정하십시오",
         WireRefusal::HasCaptain => "캡틴이 이미 타고 있습니다. 먼저 내보내십시오",
         WireRefusal::CaptainTaken => "그 캡틴은 다른 배에 타고 있습니다",
         WireRefusal::NoCaptain => "타고 있는 캡틴이 없습니다",

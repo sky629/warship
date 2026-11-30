@@ -89,6 +89,10 @@ pub struct ShipView {
     pub sunk: bool,
     /// 적의 감속 스킬의 효과를 받고 있는지입니다.
     pub slowed: bool,
+    /// 적의 스킬 때문에 스킬을 쓰지 못하고 있는지입니다.
+    pub silenced: bool,
+    /// 받는 피해를 대신 받는 보호막이 남아 있는지입니다.
+    pub shielded: bool,
     /// 은신하고 있는지입니다.
     pub cloaked: bool,
     /// 불이 붙어 있는지입니다.
@@ -385,6 +389,8 @@ fn build(welcome: &Welcome, prev: &Snapshot, next: &Snapshot, alpha: f32) -> Fra
             hp: ship.hp as f32 / ship.max_hp.max(1) as f32,
             sunk: ship.respawn_at.is_some(),
             slowed: ship.slowed,
+            silenced: ship.silenced,
+            shielded: ship.shielded,
             cloaked: ship.cloaked,
             burning: ship.burning,
             mine: ship.id == welcome.ship,

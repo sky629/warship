@@ -58,6 +58,12 @@ pub(crate) fn cast(
     if state.ready_at > tick {
         return Err(Refusal::OnCooldown);
     }
+    if ship.silenced_until > tick {
+        return Err(Refusal::Silenced);
+    }
+    if matches!(spec.effect, SkillEffect::Dash { .. }) && ship.route.is_empty() {
+        return Err(Refusal::NoRoute);
+    }
     let (team, pos) = (ship.team, ship.pos);
     // 범위 안의 적에게 주는 피해입니다: 단계마다의 피해, 반지름, 건물도 맞는지, 불이 1초마다 주는 단계마다의 피해와 그 초 수, 준 피해로 회복하는 백분율.
     let blast = match spec.effect {
@@ -180,6 +186,18 @@ pub(crate) fn cast(
                 enemy.slow(100, tick + u64::from(ticks_per_rank * rank), tick);
             }
         }
+        SkillEffect::Silence {
+            radius,
+            ticks_per_rank,
+        } => {
+            let enemies = world.ships.values_mut();
+            for enemy in
+                enemies.filter(|other| other.team.is_hostile_to(team) && near(other, radius))
+            {
+                let until = tick + u64::from(ticks_per_rank * rank);
+                enemy.silenced_until = enemy.silenced_until.max(until);
+            }
+        }
         SkillEffect::Tailwind {
             percent_per_rank,
             radius,
@@ -236,11 +254,32 @@ pub(crate) fn cast(
                 mount.ready_at = tick;
             }
         }
+        SkillEffect::Dash { distance_per_rank } => {
+            // 길의 지점을 차례로 지나면서 남은 거리만큼 갑니다. 지난 지점은 길에서 뺍니다.
+            let mut left = distance_per_rank * rank as f32;
+            while let Some(next) = ship.route.first().copied() {
+                let step = next.distance(ship.pos);
+                if step > left {
+                    ship.pos = ship.pos + (next - ship.pos) * (left / step);
+                    break;
+                }
+                ship.pos = next;
+                left -= step;
+                ship.route.remove(0);
+            }
+        }
+        SkillEffect::Shield {
+            amount_per_rank,
+            ticks,
+        } => {
+            ship.shield = Some((amount_per_rank * rank, tick + u64::from(ticks)));
+        }
         SkillEffect::Cloak { .. }
         | SkillEffect::Salvo { .. }
         | SkillEffect::Rally { .. }
         | SkillEffect::Snare { .. }
         | SkillEffect::Bind { .. }
+        | SkillEffect::Silence { .. }
         | SkillEffect::Drain { .. }
         | SkillEffect::Firestorm { .. }
         | SkillEffect::Strike { .. }

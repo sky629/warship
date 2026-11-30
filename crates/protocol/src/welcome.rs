@@ -409,6 +409,23 @@ fn skill_text(effect: SkillEffect, tick_hz: u32) -> String {
         SkillEffect::Summon { count_per_rank, .. } => format!(
             "자기 배의 옆에 아군 NPC 배를 단계마다 {count_per_rank}척 부름, 가까운 라인을 따라 적의 본진으로 감"
         ),
+        SkillEffect::Dash { distance_per_rank } => {
+            format!("가고 있는 길을 따라 단계마다 {distance_per_rank}만큼 바로 옮겨 감")
+        }
+        SkillEffect::Silence {
+            radius,
+            ticks_per_rank,
+        } => format!(
+            "거리 {radius} 안의 적 배가 단계마다 {:.1}초 동안 스킬을 쓰지 못함",
+            ticks_per_rank as f32 / tick_hz.max(1) as f32
+        ),
+        SkillEffect::Shield {
+            amount_per_rank,
+            ticks,
+        } => format!(
+            "{}초 동안 받는 피해를 단계마다 {amount_per_rank}까지 대신 받음",
+            secs(ticks)
+        ),
     }
 }
 

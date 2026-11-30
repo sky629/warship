@@ -121,10 +121,12 @@ pub fn plan_with(sim: &Sim, id: ShipId, habits: Habits) -> Plan {
             SkillEffect::Repair { .. }
             | SkillEffect::Brace { .. }
             | SkillEffect::Rally { .. }
-            | SkillEffect::Fortify { .. } => below(REPAIR_PERCENT),
+            | SkillEffect::Fortify { .. }
+            | SkillEffect::Shield { .. } => below(REPAIR_PERCENT),
             SkillEffect::Salvo { radius, .. }
             | SkillEffect::Snare { radius, .. }
             | SkillEffect::Bind { radius, .. }
+            | SkillEffect::Silence { radius, .. }
             | SkillEffect::Drain { radius, .. }
             | SkillEffect::Firestorm { radius, .. }
             | SkillEffect::Strike { radius, .. } => enemy_within(sim, ship, radius),
@@ -135,6 +137,8 @@ pub fn plan_with(sim: &Sim, id: ShipId, habits: Habits) -> Plan {
             SkillEffect::Sprint { .. }
             | SkillEffect::Cloak { .. }
             | SkillEffect::Tailwind { .. } => hurt,
+            // 길을 따라 옮겨 가는 스킬은 가고 있는 길이 있을 때에만 씁니다.
+            SkillEffect::Dash { .. } => hurt && !ship.route.is_empty(),
             SkillEffect::Summon { .. } => true,
             SkillEffect::Reload => enemy_within(sim, ship, reach(ship, tuning)),
         };

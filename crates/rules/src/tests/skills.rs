@@ -1,6 +1,6 @@
 use super::support::{
-    BIG_HULL, BIND, BRACE, DRAIN, FIRESTORM, FORTIFY, GUN, RELOAD, REPAIR, SALVO, SCUTTLE, SPRINT,
-    STRIKE, SUMMON, Scenario, TAILWIND, assert_close,
+    BIG_HULL, BIND, BRACE, DASH, DRAIN, FIRESTORM, FORTIFY, GUN, RELOAD, REPAIR, SALVO, SCUTTLE,
+    SHIELD, SILENCE, SPRINT, STRIKE, SUMMON, Scenario, TAILWIND, assert_close,
 };
 use crate::command::{Command, Refusal};
 use crate::ids::{ShipId, SkillId, Team};
@@ -391,4 +391,70 @@ fn a_summon_brings_creeps_of_the_team_beside_the_ship() {
             .iter()
             .all(|creep| creep.pos.distance(s.ship(ship).pos) < 2.0)
     );
+}
+
+#[test]
+fn a_dash_moves_the_ship_along_its_route_at_once_and_needs_a_route() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    s.command(ship, Command::Learn(DASH));
+    assert_eq!(s.command(ship, Command::Cast(DASH)), Some(Refusal::NoRoute));
+
+    s.sail_to(ship, 30.0, 10.0);
+    s.run_ticks(1);
+    let before = s.ship(ship).pos.x;
+    assert_eq!(s.command(ship, Command::Cast(DASH)), None);
+    assert_close(s.ship(ship).pos.x, before + 5.0);
+
+    // 목적지를 넘지 않습니다.
+    s.sail_to(ship, s.ship(ship).pos.x + 2.0, 10.0);
+    s.run_ticks(100);
+    let goal = s.ship(ship).pos.x + 2.0;
+    s.sail_to(ship, goal, 10.0);
+    s.run_ticks(1);
+    assert_eq!(s.command(ship, Command::Cast(DASH)), None);
+    assert_close(s.ship(ship).pos.x, goal);
+}
+
+#[test]
+fn a_silence_keeps_the_enemy_ships_in_its_radius_from_casting_for_a_while() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    let enemy = s.ship_at(Team::BLUE, 12.0, 10.0);
+    let far = s.ship_at(Team::BLUE, 16.0, 10.0);
+    s.command(ship, Command::Learn(SILENCE));
+    for other in [enemy, far] {
+        s.command(other, Command::Learn(SPRINT));
+    }
+
+    assert_eq!(s.command(ship, Command::Cast(SILENCE)), None);
+    assert_eq!(
+        s.command(enemy, Command::Cast(SPRINT)),
+        Some(Refusal::Silenced)
+    );
+    assert_eq!(s.command(far, Command::Cast(SPRINT)), None);
+
+    s.run_ticks(20);
+    assert_eq!(s.command(enemy, Command::Cast(SPRINT)), None);
+}
+
+#[test]
+fn a_shield_takes_the_damage_before_the_hull_until_it_is_spent_or_over() {
+    let mut s = Scenario::open_sea();
+    let ship = s.ship_at(Team::RED, 10.0, 10.0);
+    let enemy = s.ship_at(Team::BLUE, 14.0, 10.0);
+    s.command(ship, Command::Learn(SHIELD));
+    s.arm(enemy, GUN);
+
+    // 보호막은 50입니다. 피해 10의 포탄 다섯 발을 대신 받고, 여섯 번째부터 HP가 줍니다.
+    assert_eq!(s.command(ship, Command::Cast(SHIELD)), None);
+    s.run_ticks(35);
+    assert_eq!(s.ship(ship).hp, 1000);
+    let tick = s.sim.tick();
+    assert_eq!(s.ship(ship).shield_at(tick), 10);
+
+    // 40Tick이 지나면 남은 보호막이 사라집니다.
+    s.run_ticks(10);
+    assert_eq!(s.ship(ship).shield_at(s.sim.tick()), 0);
+    assert_eq!(s.ship(ship).hp, 990);
 }

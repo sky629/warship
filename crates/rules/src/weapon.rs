@@ -316,8 +316,14 @@ pub(crate) fn land_impacts(
     for impact in due {
         for victim in victims(world, &impact) {
             let damage = match victim {
-                Target::Ship(id) => world.ships.get(&id).map_or(impact.damage, |ship| {
-                    ship.braced(tuning, impact.damage, tick)
+                // 장갑이 줄인 피해를 보호막이 먼저 받습니다. 떠 있는 배의 보호막만 줄어듭니다.
+                Target::Ship(id) => world.ships.get_mut(&id).map_or(impact.damage, |ship| {
+                    let braced = ship.braced(tuning, impact.damage, tick);
+                    if ship.is_afloat() {
+                        ship.shielded(braced, tick)
+                    } else {
+                        braced
+                    }
                 }),
                 Target::Structure(_) => impact.damage * impact.structure_percent / 100,
                 Target::Creep(_) => impact.damage,

@@ -43,6 +43,10 @@ pub struct Ship {
     pub brace: Option<Boost>,
     /// 적의 스킬이 속도를 줄이는 효과입니다. 효과가 끝난 뒤에도 값은 남아 있습니다.
     pub snare: Option<Boost>,
+    /// 이 Tick까지 스킬을 쓰지 못합니다. 침묵에 걸린 적이 없는 배는 0입니다.
+    pub silenced_until: u64,
+    /// 받는 피해를 대신 받는 보호막의 남은 양과, 보호막이 끝나는 Tick입니다.
+    pub shield: Option<(u32, u64)>,
     /// 이 Tick까지 은신합니다. 은신하지 않은 배는 0입니다.
     pub cloaked_until: u64,
     /// 이 Tick까지 불이 붙어 있습니다. 불이 붙은 적이 없는 배는 0입니다.
@@ -196,6 +200,8 @@ impl Ship {
             assists: 0,
             creep_kills: 0,
             last_input_seq: 0,
+            silenced_until: 0,
+            shield: None,
             captain: None,
             mission_ready_at: 0,
             last_command_seq: 0,
@@ -328,6 +334,22 @@ impl Ship {
         if Boost::percent_at(self.snare, tick) <= percent {
             self.snare = Some(Boost { until, percent });
         }
+    }
+
+    /// `tick`에 남아 있는 보호막의 양입니다.
+    pub fn shield_at(&self, tick: u64) -> u32 {
+        self.shield
+            .filter(|(_, until)| *until > tick)
+            .map_or(0, |(amount, _)| amount)
+    }
+
+    /// `tick`에 이 배에 들어오는 `amount`의 피해 가운데 보호막이 대신 받고 남은 양입니다. 보호막은 대신 받은 만큼 줄어듭니다.
+    pub(crate) fn shielded(&mut self, amount: u32, tick: u64) -> u32 {
+        let taken = self.shield_at(tick).min(amount);
+        if let Some((left, _)) = &mut self.shield {
+            *left = left.saturating_sub(taken);
+        }
+        amount - taken
     }
 
     pub fn slowed(&self, tick: u64) -> bool {

@@ -237,6 +237,12 @@ pub enum SkillEffect {
     /// 자기 배의 옆에 같은 진영의 NPC 배(`Tuning::creeps`의 `creep` 행)를 단계마다 `count_per_rank` 척씩 내보냅니다.
     /// NPC 배는 가장 가까운 라인을 따라 적의 본진으로 갑니다.
     Summon { creep: usize, count_per_rank: u8 },
+    /// 자기 배가 가고 있는 길을 따라 단계마다 `distance_per_rank`만큼 바로 옮겨 갑니다. 목적지를 넘지 않습니다.
+    Dash { distance_per_rank: f32 },
+    /// `radius` 안의 적의 배가 단계마다 `ticks_per_rank` 동안 스킬을 쓰지 못합니다.
+    Silence { radius: f32, ticks_per_rank: u32 },
+    /// `ticks` 동안 자기 배가 받는 피해를 단계마다 `amount_per_rank`까지 대신 받습니다.
+    Shield { amount_per_rank: u32, ticks: u32 },
 }
 
 /// 장비 한 종류의 수치입니다.
@@ -761,7 +767,16 @@ impl Tuning {
                 SkillEffect::Bind {
                     radius,
                     ticks_per_rank,
+                }
+                | SkillEffect::Silence {
+                    radius,
+                    ticks_per_rank,
                 } => is_positive(radius) && ticks_per_rank > 0,
+                SkillEffect::Dash { distance_per_rank } => is_positive(distance_per_rank),
+                SkillEffect::Shield {
+                    amount_per_rank,
+                    ticks,
+                } => amount_per_rank > 0 && ticks > 0,
                 SkillEffect::Fortify {
                     percent_per_rank,
                     radius,
@@ -788,7 +803,7 @@ impl Tuning {
             };
             if skill.cooldown_ticks == 0 || skill.max_rank == 0 || !effect_fits {
                 return Err(format!(
-                    "skill {}: cooldown_ticks, max_rank and radius must be positive, a cloak and a bind must last, a brace takes at most 100 percent, a snare less than 100 percent, and a summon names a creep of the table",
+                    "skill {}: cooldown_ticks, max_rank, radius and distance must be positive, a cloak, a bind, a silence and a shield must last, a brace takes at most 100 percent, a snare less than 100 percent, and a summon names a creep of the table",
                     skill.name
                 ));
             }
@@ -1038,6 +1053,7 @@ impl Default for Tuning {
         let (close_order, escort, ram, careen, thunder, sea_anchor) = (14, 15, 16, 17, 18, 19);
         let (ghost_sail, hellfire, kraken, fleet, salute, keg) = (20, 21, 22, 23, 24, 25);
         let (plunder, bastion, trade_wind) = (26, 27, 28);
+        let (dash, smoke, bulkheads) = (29, 30, 31);
         let skill = |name, cooldown_ticks, effect| SkillSpec {
             name,
             cooldown_ticks,
@@ -1109,7 +1125,7 @@ impl Default for Tuning {
             hulls: vec![
                 hull("Sloop", 0, 400, 4.0, 3, &[patch, grape, sail]),
                 trader(hull("Lugger", 500, 220, 4.6, 4, &[sail])),
-                hull("Cutter", 1000, 450, 4.8, 3, &[sail, night]),
+                hull("Cutter", 1000, 450, 4.8, 3, &[sail, night, dash]),
                 hull("Ketch", 1000, 440, 3.7, 3, &[patch, grape]),
                 hull("Fire Sloop", 1000, 440, 4.4, 3, &[grape, sail, fire_ship]),
                 hull("Smack", 1000, 470, 3.9, 3, &[patch, hooks]),
@@ -1131,7 +1147,14 @@ impl Default for Tuning {
                 hull("Xebec", 6000, 900, 4.4, 5, &[grape, sail, chain, night]),
                 armored(
                     12,
-                    hull("Ironside", 6000, 900, 3.3, 5, &[patch, iron, chain]),
+                    hull(
+                        "Ironside",
+                        6000,
+                        900,
+                        3.3,
+                        5,
+                        &[patch, iron, chain, bulkheads],
+                    ),
                 ),
                 trader(hull("Merchantman", 8000, 500, 4.2, 6, &[patch, sail])),
                 hull(
@@ -1143,7 +1166,14 @@ impl Default for Tuning {
                     &[patch, grape, sea_anchor],
                 ),
                 hull("Shadow", 8000, 1000, 4.3, 5, &[sail, boarding, ghost_sail]),
-                hull("Netter", 8000, 1100, 3.7, 5, &[patch, hooks, fair_wind]),
+                hull(
+                    "Netter",
+                    8000,
+                    1100,
+                    3.7,
+                    5,
+                    &[patch, hooks, fair_wind, smoke],
+                ),
                 hull("Galleon", 13000, 1500, 3.2, 6, &[patch, grape, iron]),
                 armored(
                     15,
@@ -1223,7 +1253,7 @@ impl Default for Tuning {
                     2000,
                     3.5,
                     6,
-                    &[chain, plunder, ghost_sail],
+                    &[chain, plunder, ghost_sail, dash],
                 ),
                 mended(
                     6,
@@ -1254,7 +1284,7 @@ impl Default for Tuning {
                         3000,
                         2.9,
                         6,
-                        &[patch, rally, close_order, fair_wind],
+                        &[patch, rally, close_order, fair_wind, bulkheads],
                     ),
                 ),
                 hull(
@@ -1263,7 +1293,7 @@ impl Default for Tuning {
                     2900,
                     3.6,
                     6,
-                    &[grape, sail, hooks, night],
+                    &[grape, sail, hooks, night, smoke],
                 ),
                 hull("Abyss", 30000, 3000, 3.3, 6, &[iron, plunder, escort]),
                 hull(
@@ -2026,6 +2056,29 @@ impl Default for Tuning {
                         percent_per_rank: 30,
                         radius: 8.0,
                         ticks: 100,
+                    },
+                ),
+                skill(
+                    "Sea Dash",
+                    500,
+                    SkillEffect::Dash {
+                        distance_per_rank: 3.0,
+                    },
+                ),
+                skill(
+                    "Powder Smoke",
+                    700,
+                    SkillEffect::Silence {
+                        radius: 6.0,
+                        ticks_per_rank: 30,
+                    },
+                ),
+                skill(
+                    "Sealed Bulkheads",
+                    700,
+                    SkillEffect::Shield {
+                        amount_per_rank: 200,
+                        ticks: 120,
                     },
                 ),
             ],

@@ -177,6 +177,9 @@ const NAMES: &[(&str, &str)] = &[
     ("Plunder", "약탈"),
     ("Bastion", "철벽 대형"),
     ("Trade Wind", "무역풍"),
+    ("Sea Dash", "물살 가르기"),
+    ("Powder Smoke", "포연"),
+    ("Sealed Bulkheads", "격벽 봉쇄"),
     // NPC 배
     ("Dispatch Run", "물자 심부름"),
     ("Castaway Rescue", "선원 구출"),

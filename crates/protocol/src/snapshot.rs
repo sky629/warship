@@ -87,6 +87,10 @@ pub struct WireShip {
     pub respawn_at: Option<u64>,
     /// 적의 감속 스킬의 효과를 받고 있는지입니다.
     pub slowed: bool,
+    /// 적의 스킬 때문에 스킬을 쓰지 못하고 있는지입니다.
+    pub silenced: bool,
+    /// 받는 피해를 대신 받는 보호막이 남아 있는지입니다.
+    pub shielded: bool,
     /// 은신하고 있는지입니다. 은신한 배는 자기 진영과, 그 배를 본 건물의 진영에만 보냅니다.
     pub cloaked: bool,
     /// 불이 붙어 있는지입니다.
@@ -151,6 +155,8 @@ pub enum WireRefusal {
     NothingToRepair,
     RepairNotReady,
     MissionNotReady,
+    Silenced,
+    NoRoute,
     HasCaptain,
     CaptainTaken,
     NoCaptain,
@@ -183,6 +189,8 @@ impl From<Refusal> for WireRefusal {
             Refusal::NothingToRepair => WireRefusal::NothingToRepair,
             Refusal::RepairNotReady => WireRefusal::RepairNotReady,
             Refusal::MissionNotReady => WireRefusal::MissionNotReady,
+            Refusal::Silenced => WireRefusal::Silenced,
+            Refusal::NoRoute => WireRefusal::NoRoute,
             Refusal::HasCaptain => WireRefusal::HasCaptain,
             Refusal::CaptainTaken => WireRefusal::CaptainTaken,
             Refusal::NoCaptain => WireRefusal::NoCaptain,
@@ -404,6 +412,8 @@ fn wire_ship(ship: &Ship, viewer: Team, tuning: &Tuning, tick: u64) -> WireShip 
             Life::Sunk { respawn_at } => Some(respawn_at),
         },
         slowed: ship.slowed(tick),
+        silenced: ship.silenced_until > tick,
+        shielded: ship.shield_at(tick) > 0,
         cloaked: ship.cloaked(tick),
         burning: ship.burning(tick),
         own: (ship.team == viewer).then(|| WireOwn {

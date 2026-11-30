@@ -131,6 +131,8 @@ fn ship(id: u32, x: f32) -> WireShip {
         level: 1,
         respawn_at: None,
         slowed: false,
+        silenced: false,
+        shielded: false,
         cloaked: false,
         burning: false,
         own: (id == ME).then(|| WireOwn {
@@ -846,6 +848,8 @@ fn a_slowed_ship_a_cloaked_ship_and_a_burning_ship_are_marked_in_the_frame() {
     let mut session = playing();
     let slowed = WireShip {
         slowed: true,
+        silenced: false,
+        shielded: false,
         cloaked: true,
         burning: true,
         ..ship(ENEMY, 12.0)
