@@ -10,8 +10,8 @@ use warship_protocol::{
     WireWeapon,
 };
 use warship_protocol::{
-    SeatToken, WireHire, WireMember, WireNote, WireNoteKind, WireRecipe, WireScore, WireShop,
-    WireShot, WireSupply, WireTrade,
+    SeatToken, WireHire, WireHits, WireMember, WireNote, WireNoteKind, WireRecipe, WireScore,
+    WireShop, WireShot, WireSupply, WireTrade,
 };
 use warship_rules::Vec2;
 
@@ -37,6 +37,7 @@ fn welcome() -> Welcome {
         cooldown_ticks: 10,
         shot_speed: 20.0,
         shot: WireShot::Shell,
+        hits: WireHits::ShipsAndStructures,
     };
     let armed = WireStructureSpec {
         max_hp: 1000,
@@ -755,6 +756,13 @@ fn the_shop_has_a_tab_for_each_part_of_the_home_shop_and_for_each_port() {
         "피해 10, 사거리 5, 재장전 0.5초\n지금 필요한 골드 250g: 조합 150g + 없는 재료 100g"
     );
     assert_eq!(tabs[1].rows[0].detail, "skill: effect. 재사용 5초");
+    // 쏘지 못하는 표적이 있는 무기는 그것을 적습니다.
+    let mut hunter = welcome.clone();
+    hunter.weapons[0].hits = WireHits::CaptainsOnly;
+    assert_eq!(
+        shop_tabs(&hunter, &[])[0].rows[0].detail,
+        "피해 10, 사거리 5, 재장전 0.5초, 플레이어의 배만 쏨"
+    );
     // 아이콘은 종류와 이름으로 정해집니다. 조합의 아이콘은 결과 무기의 아이콘입니다.
     let icons: Vec<String> = tabs
         .iter()

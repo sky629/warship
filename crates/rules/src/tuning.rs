@@ -330,6 +330,8 @@ pub enum Shot {
 /// 무기가 쏠 수 있는 표적의 종류입니다. 배에는 플레이어의 배와 NPC 배가 모두 들어갑니다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hits {
+    /// 플레이어의 배만 쏩니다.
+    CaptainsOnly,
     ShipsOnly,
     ShipsAndStructures,
 }
@@ -961,6 +963,7 @@ impl Default for Tuning {
             ..hull
         };
         let both = Hits::ShipsAndStructures;
+        let captains = Hits::CaptainsOnly;
         // 라인의 남북 자리입니다. 북쪽, 가운데, 남쪽의 순서입니다.
         let lanes = [70.0, 50.0, 30.0];
         let mut structures = Vec::new();
@@ -1579,6 +1582,25 @@ impl Default for Tuning {
                         gun("Breaching Culverin", 70, 8.0, 36, 13.0, both),
                     ),
                 ),
+                // 플레이어의 배만 쏘는 근거리 무기의 계열입니다. 한 발의 피해가 크고, NPC 배와 건물은 쏘지 못합니다.
+                sold(690, gun("Musketeers", 64, 3.5, 40, 14.0, captains)),
+                made(2200, gun("Sharpshooters", 116, 3.5, 40, 14.0, captains)),
+                made(5250, gun("Marine Company", 180, 3.8, 40, 14.0, captains)),
+                made(11000, gun("Deadeye Battery", 270, 4.0, 40, 14.0, captains)),
+                made(18500, gun("Reaper Battery", 370, 4.2, 40, 14.0, captains)),
+                // 속사, 산탄, 장거리 계열의 가장 높은 단계입니다.
+                made(15500, gun("Hailstorm Battery", 20, 4.5, 2, 18.0, both)),
+                made(
+                    19000,
+                    with(
+                        Shot::Scatter { radius: 2.4 },
+                        gun("Devastator", 290, 4.5, 36, 14.0, both),
+                    ),
+                ),
+                made(
+                    21500,
+                    gun("Long Thirty-Two", 190, 14.5, 25, 14.0, Hits::ShipsOnly),
+                ),
             ],
             recipes: vec![
                 recipe([0, 0], 5, 820),
@@ -1627,6 +1649,13 @@ impl Default for Tuning {
                 recipe([47, 3], 58, 1830),
                 recipe([18, 16], 59, 2250),
                 recipe([10, 17], 60, 2200),
+                recipe([61, 61], 62, 820),
+                recipe([62, 62], 63, 850),
+                recipe([63, 63], 64, 500),
+                recipe([64, 63], 65, 2250),
+                recipe([19, 19], 66, 1900),
+                recipe([22, 22], 67, 1000),
+                recipe([21, 13], 68, 2100),
             ],
             supplies: vec![
                 supply("Repair Kit", 220, SupplyEffect::Repair { hp: 200 }),
@@ -2069,10 +2098,10 @@ impl Default for Tuning {
                         name: "Gunsmith Isle",
                         pos: Vec2::new(48.0, 54.0),
                         stock: Stock {
-                            weapons: [2, 4, 9, 10, 11, 18].map(WeaponId).to_vec(),
+                            weapons: [2, 4, 9, 10, 11, 18, 61].map(WeaponId).to_vec(),
                             recipes: [
                                 3, 4, 5, 8, 9, 11, 12, 13, 18, 19, 25, 26, 27, 29, 35, 38, 40, 41,
-                                44,
+                                44, 46, 47, 48, 49, 50, 51, 52,
                             ]
                             .map(RecipeId)
                             .to_vec(),

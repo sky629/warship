@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use warship_rules::{
-    GearEffect, HullSpec, ShipId, Shot, Sim, SkillEffect, StructureKind, StructureSpec,
+    GearEffect, Hits, HullSpec, ShipId, Shot, Sim, SkillEffect, StructureKind, StructureSpec,
     SupplyEffect, WeaponSpec,
 };
 use warship_rules::{HullId, Stock};
@@ -190,6 +190,27 @@ pub struct WireWeapon {
     pub cooldown_ticks: u32,
     pub shot_speed: f32,
     pub shot: WireShot,
+    pub hits: WireHits,
+}
+
+/// 무기가 쏠 수 있는 표적의 종류입니다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireHits {
+    /// 플레이어의 배만 쏩니다.
+    CaptainsOnly,
+    /// 플레이어의 배와 NPC 배를 쏩니다.
+    ShipsOnly,
+    ShipsAndStructures,
+}
+
+impl From<Hits> for WireHits {
+    fn from(hits: Hits) -> WireHits {
+        match hits {
+            Hits::CaptainsOnly => WireHits::CaptainsOnly,
+            Hits::ShipsOnly => WireHits::ShipsOnly,
+            Hits::ShipsAndStructures => WireHits::ShipsAndStructures,
+        }
+    }
 }
 
 /// 포탄이 날아가서 피해를 주는 방식입니다. 화면은 이 방식에 따라 포탄을 다르게 그립니다.
@@ -399,6 +420,7 @@ fn wire_weapon(spec: &WeaponSpec) -> WireWeapon {
         cooldown_ticks: spec.cooldown_ticks,
         shot_speed: spec.shot_speed,
         shot: spec.shot.into(),
+        hits: spec.hits.into(),
     }
 }
 

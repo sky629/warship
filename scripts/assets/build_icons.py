@@ -176,6 +176,14 @@ def pips(count):
     return union(*[circle(0.5 + (index - (count - 1) / 2) * 0.09, 0.9, 0.028) for index in range(count)])
 
 
+def musket():
+    """어깨에 대고 쏘는 긴 총과 표적의 표시입니다."""
+    barrel = capsule(0.2, 0.62, 0.74, 0.3, 0.022)
+    stock = polygon([(0.12, 0.6), (0.3, 0.52), (0.34, 0.6), (0.18, 0.74)])
+    sight = minus(circle(0.76, 0.6, 0.11), circle(0.76, 0.6, 0.07))
+    return union(barrel, stock, sight, circle(0.76, 0.6, 0.025))
+
+
 def sheath():
     """선체를 덮는 피복입니다. 방패의 모양입니다."""
     return polygon([(0.24, 0.14), (0.76, 0.14), (0.76, 0.46), (0.5, 0.78), (0.24, 0.46)])
@@ -274,6 +282,14 @@ ICONS = [
     ("weapons", "boarding_carronade", [drawn(moved(gun(0.5, 0.25), -0.06, 0.04)), drawn(hook(0.8, 0.26))]),
     ("weapons", "dismaster", [drawn(moved(gun(0.7, 0.16), -0.04, 0.05)), drawn(bar(0.8, 0.2, 1.2))]),
     ("weapons", "breaching_culverin", [drawn(moved(gun(0.74, 0.15), -0.04, 0.05)), drawn(stone(0.8, 0.2, 0.09))]),
+    ("weapons", "musketeers", [drawn(musket()), drawn(pips(1))]),
+    ("weapons", "sharpshooters", [drawn(musket()), drawn(pips(2))]),
+    ("weapons", "marine_company", [drawn(musket()), drawn(pips(3))]),
+    ("weapons", "deadeye_battery", [drawn(musket()), drawn(pips(4))]),
+    ("weapons", "reaper_battery", [drawn(musket()), drawn(pips(5))]),
+    ("weapons", "hailstorm_battery", [drawn(swivel(2)), drawn(pips(3))]),
+    ("weapons", "devastator", [drawn(moved(gun(0.5, 0.27), -0.06, 0.0)), drawn(pellets(0.8, 0.22, 0.06)), drawn(pips(3))]),
+    ("weapons", "long_thirty_two", [drawn(gun(0.86, 0.13)), drawn(pips(3))]),
     ("gear", "tarred_hull", [drawn(sheath()), drawn(pips(1))]),
     ("gear", "copper_sheathing", [drawn(sheath()), drawn(pips(2))]),
     ("gear", "iron_plating", [drawn(sheath()), drawn(pips(3))]),

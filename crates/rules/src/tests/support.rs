@@ -41,6 +41,8 @@ pub(crate) const SKIP_GUN: WeaponId = WeaponId(8);
 pub(crate) const LOOKOUT_GUN: WeaponId = WeaponId(9);
 /// 쏜 배의 HP를 피해의 50%만큼 채우는 포입니다.
 pub(crate) const LEECH_GUN: WeaponId = WeaponId(10);
+/// 플레이어의 배만 쏘는 포입니다.
+pub(crate) const HUNTER_GUN: WeaponId = WeaponId(11);
 pub(crate) const TWIN_GUNS: RecipeId = RecipeId(0);
 pub(crate) const PLANKING: GearId = GearId(0);
 pub(crate) const SAILS: GearId = GearId(1);
@@ -389,6 +391,7 @@ fn open_sea_tuning() -> Tuning {
                 shot: Shot::Leech { percent: 50 },
                 ..gun("leech gun", 5.0, Hits::ShipsAndStructures)
             },
+            gun("hunter gun", 5.0, Hits::CaptainsOnly),
         ],
         skills: vec![
             skill(SkillEffect::Repair { hp_per_rank: 100 }),

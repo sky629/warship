@@ -3,7 +3,7 @@
 //! `GUN`은 사거리 5, 피해 10, 쿨다운 10Tick이고, 포탄은 한 Tick에 1타일을 납니다.
 //! `LONG_GUN`은 사거리가 12이고 배만 쏩니다. 배의 HP는 1000이고 시야는 9입니다.
 
-use super::support::{GUN, LONG_GUN, Scenario};
+use super::support::{GUN, HUNTER_GUN, LONG_GUN, Scenario};
 use crate::ids::Team;
 
 use crate::weapon::Target;
@@ -125,6 +125,24 @@ fn a_ships_only_gun_leaves_towers_alone() {
     s.run_ticks(40);
 
     assert_eq!(s.sim.structure(tower).unwrap().hp, 1000);
+}
+
+#[test]
+fn a_captains_only_gun_fires_at_player_ships_and_leaves_creeps_and_towers_alone() {
+    let mut s = Scenario::open_sea();
+    let a = s.ship_at(Team::RED, 10.0, 10.0);
+    let tower = s.tower_at(Team::BLUE, 14.0, 10.0);
+    let creep = s.creep_at(Team::BLUE, 12.0, 10.0);
+    let hp = s.sim.creep(creep).unwrap().hp;
+    s.arm(a, HUNTER_GUN);
+
+    s.run_ticks(10);
+    assert_eq!(s.sim.structure(tower).unwrap().hp, 1000);
+    assert_eq!(s.sim.creep(creep).unwrap().hp, hp);
+
+    let b = s.ship_at(Team::BLUE, 10.0, 13.0);
+    s.run_ticks(5);
+    assert_eq!(s.ship(b).hp, 990);
 }
 
 #[test]

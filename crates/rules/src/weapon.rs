@@ -100,7 +100,16 @@ struct Decision<'a> {
 
 /// 무기가 이 종류의 표적을 쏠 수 있는지입니다.
 pub(crate) fn can_hit(spec: &WeaponSpec, target: Target) -> bool {
-    spec.hits == Hits::ShipsAndStructures || !matches!(target, Target::Structure(_))
+    allows(spec.hits, target)
+}
+
+/// `hits`의 무기가 이 종류의 표적을 맞힐 수 있는지입니다.
+fn allows(hits: Hits, target: Target) -> bool {
+    match hits {
+        Hits::CaptainsOnly => matches!(target, Target::Ship(_)),
+        Hits::ShipsOnly => !matches!(target, Target::Structure(_)),
+        Hits::ShipsAndStructures => true,
+    }
 }
 
 /// 쏠 수 있는 모든 무기가 표적을 고르고 쏩니다. 모든 무기가 같은 상태를 보고 결정한 뒤 한꺼번에 적용합니다.
@@ -369,10 +378,7 @@ fn bounce(world: &mut World, sight: &Sight, impact: &Impact, skip: Skip, at: Vec
     if let Some(free) = struck.iter_mut().find(|slot| slot.is_none()) {
         *free = Some(impact.target);
     }
-    let fits = |target: Target| {
-        (skip.hits == Hits::ShipsAndStructures || !matches!(target, Target::Structure(_)))
-            && !struck.contains(&Some(target))
-    };
+    let fits = |target: Target| allows(skip.hits, target) && !struck.contains(&Some(target));
     let near = world.targets().filter(|(target, team, pos)| {
         team.is_hostile_to(skip.team) && fits(*target) && pos.distance(at) <= skip.reach
     });
@@ -425,8 +431,7 @@ fn victims(world: &World, impact: &Impact) -> Vec<Target> {
         return Vec::new();
     };
     let hit = world.targets().filter(|(target, team, pos)| {
-        let kind_fits =
-            blast.hits == Hits::ShipsAndStructures || !matches!(target, Target::Structure(_));
+        let kind_fits = allows(blast.hits, *target);
         team.is_hostile_to(blast.team) && kind_fits && pos.distance(center) <= blast.radius
     });
     hit.map(|(target, _, _)| target).collect()

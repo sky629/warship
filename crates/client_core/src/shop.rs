@@ -3,7 +3,7 @@
 //! 자기 진영의 상점(본진과 항구)은 탭이 셋입니다: 무기와 장비(`Armory`), 선체(`Shipyard`), 교역(`Trade`).
 //! 어느 진영의 것도 아닌 항구는 항구마다 탭이 하나입니다. 줄마다 아이콘, 이름, 짧은 설명, 값이 있습니다.
 
-use warship_protocol::{Welcome, WireCommand, WireItem, WireShop, WireShot};
+use warship_protocol::{Welcome, WireCommand, WireHits, WireItem, WireShop, WireShot};
 use warship_rules::{Recipe, RecipeId, WeaponId, assembly};
 
 use crate::assets::{Icon, IconKind};
@@ -103,8 +103,13 @@ pub fn shop_tabs(welcome: &Welcome, held: &[Option<WireItem>]) -> Vec<ShopTab> {
                     format!(", 준 피해의 {percent}%만큼 자기 배를 수리")
                 }
             };
+            let hits = match weapon.hits {
+                WireHits::CaptainsOnly => ", 플레이어의 배만 쏨",
+                WireHits::ShipsOnly => ", 건물은 쏘지 못함",
+                WireHits::ShipsAndStructures => "",
+            };
             format!(
-                "피해 {}, 사거리 {}, 재장전 {}초{shot}",
+                "피해 {}, 사거리 {}, 재장전 {}초{shot}{hits}",
                 weapon.damage,
                 weapon.range,
                 reload(weapon.cooldown_ticks)

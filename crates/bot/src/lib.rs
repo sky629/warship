@@ -12,7 +12,7 @@
 //!   값이 `TRADE_UNTIL` 이상인 전투용 선체의 값이 모이면 그 선체로 바꾸고, 그 뒤에는 다른 봇과 같이 싸웁니다.
 
 use warship_rules::{
-    Command, GearId, HullId, HullSpec, Item, RecipeId, Ship, ShipId, Sim, SkillEffect, Stock,
+    Command, GearId, Hits, HullId, HullSpec, Item, RecipeId, Ship, ShipId, Sim, SkillEffect, Stock,
     StructureKind, SupplyEffect, SupplyId, Target, Team, TradeId, Tuning, Vec2, WeaponId,
 };
 
@@ -228,6 +228,8 @@ fn wish(
             let weapons = stock.weapons.iter();
             weapons.map(move |id| (*port, usize::from(id.0)))
         })
+        // 플레이어의 배만 쏘는 무기는 사지 않습니다. 봇은 NPC 배와 건물도 쏘아야 합니다.
+        .filter(|(_, index)| tuning.weapons[*index].hits != Hits::CaptainsOnly)
         .collect();
     // 단 무기가 재료인 조합에서 아직 모자란 재료입니다.
     let missing = recipes.clone().find_map(|(_, index)| {
