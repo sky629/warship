@@ -1180,7 +1180,7 @@ impl Default for Tuning {
                     5,
                     &[patch, grape, sea_anchor],
                 ),
-                hull("Shadow", 8000, 1000, 4.3, 5, &[sail, boarding, ghost_sail]),
+                hull("Shadow", 8000, 1100, 4.3, 5, &[sail, boarding, ghost_sail]),
                 hull(
                     "Netter",
                     8000,
